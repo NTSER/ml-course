@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sklearn.tree.DecisionTreeRegressor Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    .node-card {
+      position: absolute;
+      transform: translate(-50%, 0);
+      transition: box-shadow 0.16s ease, border-color 0.16s ease;
+      user-select: none;
+    }
+    .node-card.hovered-node {
+      border-color: #d97706 !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28), 0 10px 22px -4px rgba(15, 23, 42, 0.15) !important;
+      z-index: 30;
+    }
+    .node-card.prune-candidate-node {
+      border-color: #9333ea !important;
+      background-color: #faf5ff !important;
+      box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.28), 0 10px 22px -4px rgba(88, 28, 135, 0.18) !important;
+      z-index: 32;
+    }
+    .node-card.traced-node {
+      border-color: #059669 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28), 0 10px 22px -4px rgba(15, 23, 42, 0.14) !important;
+      z-index: 25;
+    }
+    .canvas-dot-bg {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- TOP LECTURE CONTROL BAR -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200 shadow-xs z-40 shrink-0">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shadow-xs font-mono-code font-bold text-sm">
+        DT
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight font-mono-code">sklearn.tree.DecisionTreeRegressor</h1>
+        <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Step-by-Step Optimization, Stopping Criteria &amp; Cost-Complexity Pruning</p>
+      </div>
+    </div>
+
+    <!-- Dimension & Dataset Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Dimensions">
+        <button id="btnDim2D" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs">
+          2D (X₁, y)
+        </button>
+        <button id="btnDim3D" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900">
+          3D (X₁, X₂, y)
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
+        <label for="datasetSelect" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dataset (n=24):</label>
+        <select id="datasetSelect" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer pr-1">
+          <option value="piecewise_outlier">Piecewise + Outlier (Default)</option>
+          <option value="sine_noise">Noisy Sine Curve</option>
+          <option value="step_stairs">4-Step Staircase</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnSkPlay" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-xs">
+        <span id="skPlayIcon">▶</span>
+        <span id="skPlayText">Fit &amp; Animate</span>
+      </button>
+      <button id="btnSkBack" type="button" title="Step backward one optimization step" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        ← Back
+      </button>
+      <button id="btnSkStep" type="button" title="Advance one optimization step" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors">
+        Step →
+      </button>
+      <button id="btnSkReset" type="button" title="Reset estimator to unfitted root" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        Reset
+      </button>
+      <select id="skSpeedSelect" title="Animation Step Speed" class="px-2 py-1.5 text-xs font-mono-code font-semibold rounded-lg bg-slate-50 border border-slate-200 text-slate-700 outline-none cursor-pointer">
+        <option value="450">Slow (0.45s)</option>
+        <option value="160" selected>Normal</option>
+        <option value="45">Fast</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- LIVE STEP NARRATOR BAR -->
+  <section class="bg-slate-900 text-slate-100 border-b border-slate-700 px-4 py-1.5 z-30 shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex items-center gap-2">
+        <span id="skPhaseBadge" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-mono-code font-bold uppercase text-[10px]">READY</span>
+        <span id="skStepNarrator" class="text-slate-200 font-medium">Configure hyperparameters on the left and click <strong class="text-emerald-400">Fit &amp; Animate</strong> (or <strong class="text-amber-300">Step →</strong>) to watch every split candidate.</span>
+      </div>
+      <span id="skStepCounter" class="font-mono-code text-slate-400">Step 0 / 0</span>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE: VERTICAL HYPERPARAMETERS SIDEBAR + TREE + PLOT -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 w-full overflow-hidden">
+
+    <!-- LEFT SIDEBAR: VERTICAL HYPERPARAMETERS PANEL -->
+    <aside class="w-full lg:w-[275px] xl:w-[295px] shrink-0 bg-slate-900 text-slate-100 border-b lg:border-b-0 lg:border-r border-slate-700 flex flex-col max-h-48 lg:max-h-none overflow-y-auto z-20">
+      <div class="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between sticky top-0 bg-slate-900/95 backdrop-blur-xs z-10">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Hyperparameters</span>
+        <span class="text-[10px] font-mono-code text-slate-400">scikit-learn API</span>
+      </div>
+
+      <div class="p-3 font-mono-code text-xs space-y-1.5 flex-1">
+        <div class="text-amber-400 font-bold text-[12px]">DecisionTreeRegressor(</div>
+
+        <div class="pl-3 space-y-1.5">
+          <!-- splitter -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="best: evaluates every adjacent midpoint threshold; random: draws one uniform random threshold per sampled feature">
+            <span class="text-slate-300 text-[11px]">splitter=</span>
+            <select id="hpSplitter" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="best" class="bg-slate-900">'best'</option>
+              <option value="random" class="bg-slate-900">'random'</option>
+            </select>
+          </label>
+
+          <!-- max_depth -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Maximum depth of the tree. None expands until all leaves are pure or contain < min_samples_split samples.">
+            <span class="text-slate-300 text-[11px]">max_depth=</span>
+            <select id="hpMaxDepth" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="None" selected class="bg-slate-900">None</option>
+              <option value="1" class="bg-slate-900">1</option>
+              <option value="2" class="bg-slate-900">2</option>
+              <option value="3" class="bg-slate-900">3</option>
+              <option value="4" class="bg-slate-900">4</option>
+            </select>
+          </label>
+
+          <!-- min_samples_split -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Minimum number of samples required to split an internal node.">
+            <span class="text-slate-300 text-[11px]">min_samples_split=</span>
+            <select id="hpMinSamplesSplit" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="2" selected class="bg-slate-900">2</option>
+              <option value="4" class="bg-slate-900">4</option>
+              <option value="6" class="bg-slate-900">6</option>
+              <option value="10" class="bg-slate-900">10</option>
+              <option value="15" class="bg-slate-900">15</option>
+            </select>
+          </label>
+
+          <!-- min_samples_leaf -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Minimum number of samples required to be at both left and right leaf nodes.">
+            <span class="text-slate-300 text-[11px]">min_samples_leaf=</span>
+            <select id="hpMinSamplesLeaf" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1" selected class="bg-slate-900">1</option>
+              <option value="2" class="bg-slate-900">2</option>
+              <option value="4" class="bg-slate-900">4</option>
+              <option value="6" class="bg-slate-900">6</option>
+            </select>
+          </label>
+
+          <!-- max_features -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Number of features to randomly sample when looking for the best split at each node.">
+            <span class="text-slate-300 text-[11px]">max_features=</span>
+            <select id="hpMaxFeatures" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="None" selected class="bg-slate-900">None</option>
+              <option value="1" class="bg-slate-900">1</option>
+            </select>
+          </label>
+
+          <!-- max_leaf_nodes -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Grow tree in best-first order (highest weighted ΔMSE first) until max_leaf_nodes is reached.">
+            <span class="text-slate-300 text-[11px]">max_leaf_nodes=</span>
+            <select id="hpMaxLeafNodes" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-amber-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="None" selected class="bg-slate-900">None</option>
+              <option value="2" class="bg-slate-900">2</option>
+              <option value="3" class="bg-slate-900">3</option>
+              <option value="4" class="bg-slate-900">4</option>
+              <option value="5" class="bg-slate-900">5</option>
+              <option value="6" class="bg-slate-900">6</option>
+            </select>
+          </label>
+
+          <!-- min_impurity_decrease -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="A node will split only if weighted MSE reduction (N_t / N) * ΔMSE >= min_impurity_decrease.">
+            <span class="text-slate-300 text-[11px]">min_impurity_decrease=</span>
+            <select id="hpMinImpurityDecrease" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-rose-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="0.0" selected class="bg-slate-900">0.0</option>
+              <option value="0.15" class="bg-slate-900">0.15</option>
+              <option value="0.40" class="bg-slate-900">0.40</option>
+              <option value="0.85" class="bg-slate-900">0.85</option>
+              <option value="1.50" class="bg-slate-900">1.50</option>
+            </select>
+          </label>
+
+          <!-- ccp_alpha -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Complexity parameter used for Minimal Cost-Complexity Pruning after tree growth.">
+            <span class="text-slate-300 text-[11px]">ccp_alpha=</span>
+            <select id="hpCcpAlpha" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-purple-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="0.0" selected class="bg-slate-900">0.0</option>
+              <option value="0.15" class="bg-slate-900">0.15</option>
+              <option value="0.45" class="bg-slate-900">0.45</option>
+              <option value="0.90" class="bg-slate-900">0.90</option>
+              <option value="1.80" class="bg-slate-900">1.80</option>
+            </select>
+          </label>
+
+          <!-- random_state -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Controls randomness of feature sampling (max_features) and random thresholds (splitter='random').">
+            <span class="text-slate-300 text-[11px]">random_state=</span>
+            <select id="hpRandomState" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="None" selected class="bg-slate-900">None</option>
+              <option value="42" class="bg-slate-900">42</option>
+              <option value="7" class="bg-slate-900">7</option>
+              <option value="99" class="bg-slate-900">99</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="text-amber-400 font-bold text-[12px]">)</div>
+      </div>
+    </aside>
+
+    <!-- CENTER & RIGHT WORKSPACE CONTAINER -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden">
+
+      <!-- CENTER PANE: REGRESSION TREE STRUCTURE -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 relative min-h-0">
+        <!-- Tree Pane Subheader & Live Global Metrics -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white/90 backdrop-blur-xs border-b border-slate-200/80 shrink-0 z-20">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Constructed Tree</span>
+            <span id="builderModeBadge" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono-code text-[10px] font-semibold">Depth-First</span>
+          </div>
+
+          <!-- Live Tree Summary Metrics -->
+          <div class="flex items-center gap-2 font-mono-code text-[11px]">
+            <span id="metricLeaves" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200">Leaves: 1</span>
+            <span id="metricDepth" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200">Depth: 0</span>
+            <span id="metricScore" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">MSE: 0.00</span>
+          </div>
+        </div>
+
+        <!-- Pan/Zoom Interactive Tree Canvas -->
+        <div id="treeViewport" class="flex-1 relative overflow-hidden canvas-dot-bg cursor-grab active:cursor-grabbing">
+          <div id="treeTransformLayer" class="absolute top-0 left-0 origin-top-left will-change-transform">
+            <svg id="treeEdgesSvg" class="overflow-visible pointer-events-none block"></svg>
+            <div id="treeNodesLayer" class="absolute top-0 left-0"></div>
+          </div>
+
+          <!-- Floating Tree Canvas Controls (Top Right) -->
+          <div class="absolute top-3 right-3 flex items-center gap-1 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-lg p-1 shadow-sm z-30">
+            <button id="btnZoomOut" type="button" title="Zoom Out (down to 15%)" class="w-7 h-7 flex items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 font-bold text-sm">−</button>
+            <span id="zoomLabel" class="px-1.5 text-[11px] font-mono-code font-semibold text-slate-600">100%</span>
+            <button id="btnZoomIn" type="button" title="Zoom In" class="w-7 h-7 flex items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 font-bold text-sm">+</button>
+            <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
+            <button id="btnCenterTree" type="button" title="Center & Auto-Fit Tree" class="px-2 h-7 flex items-center justify-center rounded-md text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Center</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: TARGET AXIS VISUALIZER (2D & 3D) -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col bg-white relative min-h-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200/80 shrink-0 z-20">
+          <div>
+            <span id="plotTitle" class="text-xs font-bold text-slate-800 uppercase tracking-wider block">2D Regression Fit (X₁ vs. Target y)</span>
+            <span id="plotSubtitle" class="text-[11px] text-slate-500 block">Amber = current candidate • Dashed green = best valid split so far</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#0f172a]"></span>Sample yᵢ
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs">
+              <span class="w-3 h-0.5 bg-[#2563eb] rounded-full"></span>Leaf Mean ŷ
+            </span>
+            <button id="btnReset3D" type="button" class="hidden px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+              Reset View
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div id="plotContainer" class="flex-1 relative w-full h-full min-h-0 overflow-hidden bg-white">
+          <canvas id="spaceCanvas" class="block w-full h-full"></canvas>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & DETERMINISTIC PRNG
+    // =========================================================================
+    const FEATURE_LABELS = {
+      x1: 'X₁',
+      x2: 'X₂'
+    };
+
+    const MIN_TREE_ZOOM = 0.15;
+    const MAX_TREE_ZOOM = 2.00;
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function round2(val) {
+      return Math.round(val * 100) / 100;
+    }
+
+    // =========================================================================
+    // 2. COMPACT 24-OBSERVATION DATASETS FOR CLEAR STEP-BY-STEP INSPECTION
+    // =========================================================================
+    const DATASETS = {
+      piecewise_outlier: () => {
+        const rng = mulberry32(808);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const x1 = round2(0.45 + (i / 23) * 9.1 + (rng() - 0.5) * 0.18);
+          const x2 = round2(0.5 + rng() * 9.0);
+          let yBase = 2.2;
+          if (x1 > 6.6) yBase = 8.4;
+          else if (x1 > 3.6 && x2 > 4.8) yBase = 6.3;
+          else if (x1 > 3.6) yBase = 4.3;
+          // Single sharp outlier at index 4 so min_samples_leaf and ccp_alpha pruning have clear visual impact
+          if (i === 4) yBase = 9.0;
+          const y = round2(clamp(yBase + (rng() - 0.5) * 0.5, 0.4, 9.6));
+          pts.push({ id: i, x1: clamp(x1, 0.3, 9.7), x2, y });
+        }
+        return pts;
+      },
+      sine_noise: () => {
+        const rng = mulberry32(909);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const x1 = round2(0.4 + (i / 23) * 9.2);
+          const x2 = round2(0.5 + rng() * 9.0);
+          const y = round2(clamp(5.0 + 3.5 * Math.sin(x1 * 0.72) + 0.8 * Math.cos(x2 * 0.65) + (rng() - 0.5) * 0.65, 0.4, 9.6));
+          pts.push({ id: i, x1, x2, y });
+        }
+        return pts;
+      },
+      step_stairs: () => {
+        const rng = mulberry32(1010);
+        const pts = [];
+        const levels = [1.8, 4.4, 7.0, 9.1];
+        for (let i = 0; i < 24; i++) {
+          const bucket = Math.floor(i / 6);
+          const x1 = round2(0.4 + (i / 23) * 9.2);
+          const x2 = round2(bucket >= 2 ? 5.5 + rng() * 4.0 : 0.5 + rng() * 4.0);
+          const y = round2(clamp(levels[bucket] + (rng() - 0.5) * 0.55, 0.4, 9.6));
+          pts.push({ id: i, x1, x2, y });
+        }
+        return pts;
+      }
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    let nextNodeId = 1;
+
+    const state = {
+      dim: 2, // 2: (X1, y) | 3: (X1, X2, y)
+      datasetId: 'piecewise_outlier',
+      points: [],
+      root: null,
+
+      // Hover & Inspection
+      hoveredNodeId: null,
+      hoveredPointId: null,
+      tracedNodeIds: new Set(),
+
+      // Active Candidate Scan Overlay
+      scan: {
+        active: false,
+        nodeId: null,
+        feature: 'x1',
+        threshold: 5.0,
+        bestFeature: 'x1',
+        bestThreshold: null,
+        bestGain: 0
+      },
+
+      // sklearn Trace & Playback State
+      params: {
+        splitter: 'best',
+        max_depth: null,
+        min_samples_split: 2,
+        min_samples_leaf: 1,
+        max_features: null,
+        max_leaf_nodes: null,
+        min_impurity_decrease: 0.0,
+        ccp_alpha: 0.0,
+        random_state: null
+      },
+      steps: [],
+      stepIndex: 0,
+      isPlaying: false,
+      timerId: null,
+      activeNodeId: null,
+      pruneCandidateIds: new Set(),
+      rejectedReason: null,
+
+      // Tree Viewport Pan & Zoom
+      treeZoom: 1.0,
+      treePanX: 0,
+      treePanY: 22,
+      isPanningTree: false,
+      panStartMouse: { x: 0, y: 0 },
+      panStartOffset: { x: 0, y: 0 },
+
+      // 3D Camera Orbit
+      camYaw: -0.785,
+      camPitch: 0.52,
+      camZoom: 1.0,
+      isDragging3D: false,
+      lastMouse3D: { x: 0, y: 0 }
+    };
+
+    // =========================================================================
+    // 4. TREE NODE & IMPURITY HELPERS
+    // =========================================================================
+    function createNode() {
+      return {
+        id: nextNodeId++,
+        isLeaf: true,
+        feature: 'x1',
+        threshold: 5.0,
+        left: null,
+        right: null,
+        indices: [],
+        bounds: { x1: [0, 10], x2: [0, 10] },
+        depth: 0,
+        stats: { n: 0, mean: 5.0, mse: 0 },
+        x: 0,
+        y: 0
+      };
+    }
+
+    function getActiveFeatures() {
+      return state.dim === 2 ? ['x1'] : ['x1', 'x2'];
+    }
+
+    function computeNodeStats(indices) {
+      const n = indices.length;
+      if (n === 0) return { n: 0, mean: 5.0, mse: 0 };
+      let sumY = 0;
+      for (const idx of indices) sumY += state.points[idx].y;
+      const mean = sumY / n;
+      let sqErr = 0;
+      for (const idx of indices) {
+        const d = state.points[idx].y - mean;
+        sqErr += d * d;
+      }
+      return { n, mean, mse: sqErr / n };
+    }
+
+    function computeMSE(indices) {
+      return computeNodeStats(indices).mse;
+    }
+
+    function evaluateTree(rootNode = state.root) {
+      const allIndices = state.points.map((_, i) => i);
+
+      function traverse(node, indices, bounds, depth) {
+        node.indices = indices;
+        node.bounds = { x1: [...bounds.x1], x2: [...bounds.x2] };
+        node.depth = depth;
+        node.stats = computeNodeStats(indices);
+
+        if (!node.isLeaf) {
+          const leftIdx = [];
+          const rightIdx = [];
+          for (const idx of indices) {
+            if (state.points[idx][node.feature] <= node.threshold) leftIdx.push(idx);
+            else rightIdx.push(idx);
+          }
+          const lb = { x1: [...bounds.x1], x2: [...bounds.x2] };
+          const rb = { x1: [...bounds.x1], x2: [...bounds.x2] };
+          lb[node.feature][1] = Math.min(lb[node.feature][1], node.threshold);
+          rb[node.feature][0] = Math.max(rb[node.feature][0], node.threshold);
+
+          traverse(node.left, leftIdx, lb, depth + 1);
+          traverse(node.right, rightIdx, rb, depth + 1);
+        }
+      }
+
+      traverse(rootNode, allIndices, { x1: [0, 10], x2: [0, 10] }, 0);
+      if (rootNode === state.root) updateGlobalMetrics();
+    }
+
+    function findNodeById(node, id) {
+      if (!node) return null;
+      if (node.id === id) return node;
+      return findNodeById(node.left, id) || findNodeById(node.right, id);
+    }
+
+    function collectSubtreeIds(node, set = new Set()) {
+      if (!node) return set;
+      set.add(node.id);
+      if (!node.isLeaf) {
+        collectSubtreeIds(node.left, set);
+        collectSubtreeIds(node.right, set);
+      }
+      return set;
+    }
+
+    function collectLeaves(node, list = []) {
+      if (!node) return list;
+      if (node.isLeaf) list.push(node);
+      else {
+        collectLeaves(node.left, list);
+        collectLeaves(node.right, list);
+      }
+      return list;
+    }
+
+    function getTreeMaxDepth(node) {
+      if (!node || node.isLeaf) return 0;
+      return 1 + Math.max(getTreeMaxDepth(node.left), getTreeMaxDepth(node.right));
+    }
+
+    function updateGlobalMetrics() {
+      const leaves = collectLeaves(state.root);
+      const maxDepth = getTreeMaxDepth(state.root);
+      const totalN = state.points.length || 1;
+
+      document.getElementById('metricLeaves').textContent = `Leaves: ${leaves.length}`;
+      document.getElementById('metricDepth').textContent = `Depth: ${maxDepth}`;
+
+      let totalSqErr = 0;
+      let meanAll = 0;
+      for (const p of state.points) meanAll += p.y;
+      meanAll /= totalN;
+      let totalVar = 0;
+      for (const p of state.points) totalVar += (p.y - meanAll) ** 2;
+      for (const leaf of leaves) totalSqErr += leaf.stats.mse * leaf.stats.n;
+
+      const mse = (totalSqErr / totalN).toFixed(2);
+      const r2 = totalVar > 0 ? Math.max(0, 1 - totalSqErr / totalVar).toFixed(2) : '1.00';
+      document.getElementById('metricScore').textContent = `MSE: ${mse} (R²=${r2})`;
+    }
+
+    // =========================================================================
+    // 5. EXACT SCIKIT-LEARN DECISIONTREEREGRESSOR TRACE COMPILER
+    // =========================================================================
+    function cloneTreeSnapshot(node) {
+      if (!node) return null;
+      return {
+        id: node.id,
+        isLeaf: node.isLeaf,
+        feature: node.feature,
+        threshold: node.threshold,
+        left: cloneTreeSnapshot(node.left),
+        right: cloneTreeSnapshot(node.right)
+      };
+    }
+
+    function readParamsFromUI() {
+      const p = state.params;
+      p.splitter = document.getElementById('hpSplitter').value;
+      const md = document.getElementById('hpMaxDepth').value;
+      p.max_depth = md === 'None' ? null : parseInt(md, 10);
+      p.min_samples_split = parseInt(document.getElementById('hpMinSamplesSplit').value, 10);
+      p.min_samples_leaf = parseInt(document.getElementById('hpMinSamplesLeaf').value, 10);
+      const mf = document.getElementById('hpMaxFeatures').value;
+      p.max_features = mf === 'None' ? null : parseInt(mf, 10);
+      const mln = document.getElementById('hpMaxLeafNodes').value;
+      p.max_leaf_nodes = mln === 'None' ? null : parseInt(mln, 10);
+      p.min_impurity_decrease = parseFloat(document.getElementById('hpMinImpurityDecrease').value);
+      p.ccp_alpha = parseFloat(document.getElementById('hpCcpAlpha').value);
+      const rs = document.getElementById('hpRandomState').value;
+      p.random_state = rs === 'None' ? null : parseInt(rs, 10);
+
+      document.getElementById('builderModeBadge').textContent =
+        p.max_leaf_nodes !== null ? `Best-First (max_leaf_nodes=${p.max_leaf_nodes})` : 'Depth-First';
+    }
+
+    function compileSklearnTrace() {
+      readParamsFromUI();
+      const params = state.params;
+      const N = state.points.length;
+      const availableFeatures = getActiveFeatures();
+      const seed = params.random_state === null ? Math.floor(Math.random() * 100000) : params.random_state;
+      const rng = mulberry32(seed + state.dim * 31);
+
+      const steps = [];
+      nextNodeId = 1;
+      const simRoot = createNode();
+      evaluateTree(simRoot);
+
+      steps.push({
+        phase: 'INIT',
+        narrator: `Initialized root node (n = ${N}, MSE = ${simRoot.stats.mse.toFixed(2)}, ŷ = ${simRoot.stats.mean.toFixed(2)}).`,
+        tree: cloneTreeSnapshot(simRoot),
+        activeNodeId: simRoot.id,
+        pruneSubtreeIds: [],
+        scan: null,
+        rejected: null
+      });
+
+      function evaluateNodeForSplit(node) {
+        if (params.max_depth !== null && node.depth >= params.max_depth) {
+          return { valid: false, reason: `Stopped at Node #${node.id}: depth (${node.depth}) == max_depth (${params.max_depth}).` };
+        }
+        if (node.stats.n < params.min_samples_split) {
+          return { valid: false, reason: `Stopped at Node #${node.id}: n (${node.stats.n}) < min_samples_split (${params.min_samples_split}).` };
+        }
+        if (node.stats.n < 2 * params.min_samples_leaf) {
+          return { valid: false, reason: `Stopped at Node #${node.id}: n (${node.stats.n}) < 2 × min_samples_leaf (${2 * params.min_samples_leaf}).` };
+        }
+        if (node.stats.mse <= 1e-7) {
+          return { valid: false, reason: `Stopped at Node #${node.id}: pure node (MSE = 0.00).` };
+        }
+
+        let candidateFeatures = [...availableFeatures];
+        if (params.max_features !== null && params.max_features < candidateFeatures.length) {
+          for (let i = candidateFeatures.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [candidateFeatures[i], candidateFeatures[j]] = [candidateFeatures[j], candidateFeatures[i]];
+          }
+          candidateFeatures = candidateFeatures.slice(0, params.max_features);
+        }
+
+        const nNode = node.stats.n;
+        const parentMse = node.stats.mse;
+        let bestImpurityDecrease = -1e9;
+        let bestFeat = null;
+        let bestThresh = null;
+        const scanLog = [];
+
+        for (const feat of candidateFeatures) {
+          const vals = Array.from(new Set(node.indices.map(i => state.points[i][feat]))).sort((a, b) => a - b);
+          if (vals.length < 2) continue;
+
+          let thresholds = [];
+          if (params.splitter === 'random') {
+            const randT = round2(vals[0] + rng() * (vals[vals.length - 1] - vals[0]));
+            thresholds = [randT];
+          } else {
+            for (let k = 0; k < vals.length - 1; k++) {
+              thresholds.push(round2((vals[k] + vals[k + 1]) / 2));
+            }
+          }
+
+          for (const thresh of thresholds) {
+            const leftIdx = [];
+            const rightIdx = [];
+            for (const idx of node.indices) {
+              if (state.points[idx][feat] <= thresh) leftIdx.push(idx);
+              else rightIdx.push(idx);
+            }
+
+            if (leftIdx.length < params.min_samples_leaf || rightIdx.length < params.min_samples_leaf) {
+              scanLog.push({
+                feature: feat,
+                threshold: thresh,
+                valid: false,
+                gain: 0,
+                rejectText: `Rejected ${FEATURE_LABELS[feat]} ≤ ${thresh.toFixed(2)}: leaf size (${Math.min(leftIdx.length, rightIdx.length)}) < min_samples_leaf (${params.min_samples_leaf})`
+              });
+              continue;
+            }
+
+            const mseL = computeMSE(leftIdx);
+            const mseR = computeMSE(rightIdx);
+            const weightedChildMse = (leftIdx.length / nNode) * mseL + (rightIdx.length / nNode) * mseR;
+            const weightedDecrease = (nNode / N) * (parentMse - weightedChildMse);
+
+            scanLog.push({
+              feature: feat,
+              threshold: thresh,
+              valid: true,
+              gain: Math.max(0, weightedDecrease),
+              rejectText: null
+            });
+
+            if (weightedDecrease > bestImpurityDecrease + 1e-9) {
+              bestImpurityDecrease = weightedDecrease;
+              bestFeat = feat;
+              bestThresh = thresh;
+            }
+          }
+        }
+
+        if (bestFeat === null) {
+          return {
+            valid: false,
+            scanLog,
+            reason: `No valid split at Node #${node.id}: all thresholds violated min_samples_leaf=${params.min_samples_leaf}.`
+          };
+        }
+
+        if (bestImpurityDecrease < params.min_impurity_decrease - 1e-9) {
+          return {
+            valid: false,
+            scanLog,
+            bestFeat,
+            bestThresh,
+            bestImpurityDecrease,
+            reason: `Stopped at Node #${node.id}: best weighted ΔMSE (${bestImpurityDecrease.toFixed(3)}) < min_impurity_decrease (${params.min_impurity_decrease.toFixed(2)}).`
+          };
+        }
+
+        return {
+          valid: true,
+          candidateFeatures,
+          scanLog,
+          bestFeat,
+          bestThresh,
+          bestImpurityDecrease
+        };
+      }
+
+      function recordCandidateScanSteps(node, evalRes) {
+        if (!evalRes.scanLog || evalRes.scanLog.length === 0) return;
+        const featText = evalRes.candidateFeatures
+          ? ` (features: [${evalRes.candidateFeatures.map(f => FEATURE_LABELS[f]).join(', ')}])`
+          : '';
+
+        let runningBestFeat = null;
+        let runningBestThresh = null;
+        let runningBestGain = -1e9;
+
+        for (let i = 0; i < evalRes.scanLog.length; i++) {
+          const item = evalRes.scanLog[i];
+          if (item.valid && item.gain > runningBestGain + 1e-9) {
+            runningBestGain = item.gain;
+            runningBestFeat = item.feature;
+            runningBestThresh = item.threshold;
+          }
+
+          steps.push({
+            phase: 'SCAN',
+            narrator: item.valid
+              ? `Node #${node.id}${featText} [${i + 1}/${evalRes.scanLog.length}]: ${FEATURE_LABELS[item.feature]} ≤ ${item.threshold.toFixed(2)} → weighted ΔMSE = ${item.gain.toFixed(3)}`
+              : `[${i + 1}/${evalRes.scanLog.length}] ${item.rejectText}`,
+            tree: cloneTreeSnapshot(simRoot),
+            activeNodeId: node.id,
+            pruneSubtreeIds: [],
+            scan: {
+              nodeId: node.id,
+              feature: item.feature,
+              threshold: item.threshold,
+              bestFeature: runningBestFeat || item.feature,
+              bestThreshold: runningBestThresh,
+              bestGain: runningBestThresh !== null ? Math.max(0, runningBestGain) : 0
+            },
+            rejected: item.valid ? null : item.rejectText
+          });
+        }
+      }
+
+      // Growth Phase: Best-First (max_leaf_nodes != null) vs Depth-First
+      if (params.max_leaf_nodes !== null) {
+        const frontier = [];
+        const rootEval = evaluateNodeForSplit(simRoot);
+        recordCandidateScanSteps(simRoot, rootEval);
+        if (rootEval.valid) {
+          frontier.push({ node: simRoot, evalRes: rootEval });
+        } else {
+          steps.push({
+            phase: 'STOP',
+            narrator: rootEval.reason,
+            tree: cloneTreeSnapshot(simRoot),
+            activeNodeId: simRoot.id,
+            pruneSubtreeIds: [],
+            scan: null,
+            rejected: rootEval.reason
+          });
+        }
+
+        let currentLeafCount = 1;
+        while (frontier.length > 0 && currentLeafCount < params.max_leaf_nodes) {
+          frontier.sort((a, b) => b.evalRes.bestImpurityDecrease - a.evalRes.bestImpurityDecrease);
+          const bestEntry = frontier.shift();
+          const targetNode = bestEntry.node;
+          const res = bestEntry.evalRes;
+
+          targetNode.isLeaf = false;
+          targetNode.feature = res.bestFeat;
+          targetNode.threshold = res.bestThresh;
+          targetNode.left = createNode();
+          targetNode.right = createNode();
+          currentLeafCount++;
+          evaluateTree(simRoot);
+
+          steps.push({
+            phase: 'SPLIT',
+            narrator: `Best-first split on Node #${targetNode.id}: ${FEATURE_LABELS[res.bestFeat]} ≤ ${res.bestThresh.toFixed(2)} (weighted ΔMSE = ${res.bestImpurityDecrease.toFixed(3)}, leaves = ${currentLeafCount}/${params.max_leaf_nodes}).`,
+            tree: cloneTreeSnapshot(simRoot),
+            activeNodeId: targetNode.id,
+            pruneSubtreeIds: [],
+            scan: null,
+            rejected: null
+          });
+
+          if (currentLeafCount >= params.max_leaf_nodes) {
+            steps.push({
+              phase: 'STOP',
+              narrator: `Reached max_leaf_nodes = ${params.max_leaf_nodes}. Stopping tree expansion.`,
+              tree: cloneTreeSnapshot(simRoot),
+              activeNodeId: null,
+              pruneSubtreeIds: [],
+              scan: null,
+              rejected: null
+            });
+            break;
+          }
+
+          for (const child of [targetNode.left, targetNode.right]) {
+            const cEval = evaluateNodeForSplit(child);
+            recordCandidateScanSteps(child, cEval);
+            if (cEval.valid) {
+              frontier.push({ node: child, evalRes: cEval });
+            } else {
+              steps.push({
+                phase: 'STOP',
+                narrator: cEval.reason,
+                tree: cloneTreeSnapshot(simRoot),
+                activeNodeId: child.id,
+                pruneSubtreeIds: [],
+                scan: null,
+                rejected: cEval.reason
+              });
+            }
+          }
+        }
+      } else {
+        function growDepthFirst(node) {
+          const evalRes = evaluateNodeForSplit(node);
+          recordCandidateScanSteps(node, evalRes);
+
+          if (!evalRes.valid) {
+            steps.push({
+              phase: 'STOP',
+              narrator: evalRes.reason,
+              tree: cloneTreeSnapshot(simRoot),
+              activeNodeId: node.id,
+              pruneSubtreeIds: [],
+              scan: null,
+              rejected: evalRes.reason
+            });
+            return;
+          }
+
+          node.isLeaf = false;
+          node.feature = evalRes.bestFeat;
+          node.threshold = evalRes.bestThresh;
+          node.left = createNode();
+          node.right = createNode();
+          evaluateTree(simRoot);
+
+          steps.push({
+            phase: 'SPLIT',
+            narrator: `Split Node #${node.id} on ${FEATURE_LABELS[evalRes.bestFeat]} ≤ ${evalRes.bestThresh.toFixed(2)} (weighted ΔMSE = ${evalRes.bestImpurityDecrease.toFixed(3)}).`,
+            tree: cloneTreeSnapshot(simRoot),
+            activeNodeId: node.id,
+            pruneSubtreeIds: [],
+            scan: null,
+            rejected: null
+          });
+
+          growDepthFirst(node.left);
+          growDepthFirst(node.right);
+        }
+
+        growDepthFirst(simRoot);
+      }
+
+      // Post-Pruning Phase: Two-Stage Minimal Cost-Complexity Pruning (Inspect Weakest Link -> Collapse Subtree)
+      if (params.ccp_alpha > 0) {
+        while (!simRoot.isLeaf) {
+          const internalNodes = [];
+          function gatherSubtreeStats(n) {
+            if (n.isLeaf) {
+              return { leaves: 1, risk: (n.stats.n / N) * n.stats.mse };
+            }
+            const l = gatherSubtreeStats(n.left);
+            const r = gatherSubtreeStats(n.right);
+            const subtreeLeaves = l.leaves + r.leaves;
+            const subtreeRisk = l.risk + r.risk;
+            const nodeRisk = (n.stats.n / N) * n.stats.mse;
+            const alphaEff = (nodeRisk - subtreeRisk) / Math.max(1, subtreeLeaves - 1);
+            internalNodes.push({ node: n, alphaEff, subtreeLeaves });
+            return { leaves: subtreeLeaves, risk: subtreeRisk };
+          }
+          gatherSubtreeStats(simRoot);
+
+          internalNodes.sort((a, b) => a.alphaEff - b.alphaEff);
+          const weakest = internalNodes[0];
+
+          if (weakest && weakest.alphaEff <= params.ccp_alpha + 1e-9) {
+            const subtreeIds = Array.from(collectSubtreeIds(weakest.node));
+            const snapBeforeCollapse = cloneTreeSnapshot(simRoot);
+
+            // Stage 1: Highlight the candidate subtree T_t before collapsing it
+            steps.push({
+              phase: 'PRUNE CHECK',
+              narrator: `Evaluating weakest-link subtree at Node #${weakest.node.id} (|T_t|=${weakest.subtreeLeaves} leaves): α_eff = ${weakest.alphaEff.toFixed(3)} ≤ ccp_alpha (${params.ccp_alpha.toFixed(2)}) → Marked for pruning.`,
+              tree: snapBeforeCollapse,
+              activeNodeId: weakest.node.id,
+              pruneSubtreeIds: subtreeIds,
+              scan: null,
+              rejected: `Weakest link Node #${weakest.node.id}: α_eff (${weakest.alphaEff.toFixed(3)}) ≤ ccp_alpha (${params.ccp_alpha.toFixed(2)})`
+            });
+
+            // Stage 2: Collapse the subtree into a single leaf
+            weakest.node.isLeaf = true;
+            weakest.node.left = null;
+            weakest.node.right = null;
+            evaluateTree(simRoot);
+
+            steps.push({
+              phase: 'PRUNED',
+              narrator: `Collapsed subtree at Node #${weakest.node.id} into a single leaf (ŷ = ${weakest.node.stats.mean.toFixed(2)}, MSE = ${weakest.node.stats.mse.toFixed(2)}).`,
+              tree: cloneTreeSnapshot(simRoot),
+              activeNodeId: weakest.node.id,
+              pruneSubtreeIds: [],
+              scan: null,
+              rejected: null
+            });
+          } else {
+            const nextAlpha = weakest ? weakest.alphaEff.toFixed(3) : '∞';
+            const highlightIds = weakest ? Array.from(collectSubtreeIds(weakest.node)) : [];
+            steps.push({
+              phase: 'DONE',
+              narrator: `Pruning complete: smallest remaining α_eff (${nextAlpha}) > ccp_alpha (${params.ccp_alpha.toFixed(2)}).`,
+              tree: cloneTreeSnapshot(simRoot),
+              activeNodeId: weakest ? weakest.node.id : null,
+              pruneSubtreeIds: highlightIds,
+              scan: null,
+              rejected: null
+            });
+            break;
+          }
+        }
+      } else {
+        steps.push({
+          phase: 'DONE',
+          narrator: `DecisionTreeRegressor fit complete (Leaves: ${collectLeaves(simRoot).length}, Depth: ${getTreeMaxDepth(simRoot)}).`,
+          tree: cloneTreeSnapshot(simRoot),
+          activeNodeId: null,
+          pruneSubtreeIds: [],
+          scan: null,
+          rejected: null
+        });
+      }
+
+      state.steps = steps;
+      state.stepIndex = 0;
+    }
+
+    function applyStep(index) {
+      if (!state.steps || state.steps.length === 0) return;
+      const clampedIdx = clamp(index, 0, state.steps.length - 1);
+      state.stepIndex = clampedIdx;
+      const step = state.steps[clampedIdx];
+
+      function hydrateSnapshot(snap) {
+        if (!snap) return null;
+        const n = createNode();
+        n.id = snap.id;
+        n.isLeaf = snap.isLeaf;
+        n.feature = snap.feature;
+        n.threshold = snap.threshold;
+        n.left = hydrateSnapshot(snap.left);
+        n.right = hydrateSnapshot(snap.right);
+        return n;
+      }
+
+      state.root = hydrateSnapshot(step.tree);
+      state.hoveredNodeId = step.activeNodeId;
+      state.activeNodeId = step.activeNodeId;
+      state.pruneCandidateIds = new Set(step.pruneSubtreeIds || []);
+      state.rejectedReason = step.rejected;
+
+      if (step.scan) {
+        state.scan.active = true;
+        state.scan.nodeId = step.scan.nodeId;
+        state.scan.feature = step.scan.feature;
+        state.scan.threshold = step.scan.threshold;
+        state.scan.bestFeature = step.scan.bestFeature;
+        state.scan.bestThreshold = step.scan.bestThreshold;
+        state.scan.bestGain = step.scan.bestGain;
+      } else {
+        state.scan.active = false;
+        state.scan.bestThreshold = null;
+      }
+
+      const badge = document.getElementById('skPhaseBadge');
+      badge.textContent = step.phase;
+      const phaseColors = {
+        INIT: 'bg-slate-800 text-sky-300',
+        SCAN: 'bg-amber-950 text-amber-300 border border-amber-700',
+        SPLIT: 'bg-emerald-950 text-emerald-300 border border-emerald-700',
+        STOP: 'bg-rose-950 text-rose-300 border border-rose-700',
+        'PRUNE CHECK': 'bg-purple-950 text-purple-300 border border-purple-600',
+        PRUNED: 'bg-purple-900 text-purple-200 border border-purple-500',
+        DONE: 'bg-blue-950 text-blue-300 border border-blue-700'
+      };
+      badge.className = `px-2 py-0.5 rounded font-mono-code font-bold uppercase text-[10px] ${phaseColors[step.phase] || phaseColors.INIT}`;
+      document.getElementById('skStepNarrator').textContent = step.narrator;
+      document.getElementById('skStepCounter').textContent = `Step ${clampedIdx + 1} / ${state.steps.length}`;
+
+      evaluateTree();
+      renderAll();
+    }
+
+    function stopPlayback() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      state.isPlaying = false;
+      document.getElementById('skPlayIcon').textContent = '▶';
+      document.getElementById('skPlayText').textContent = 'Fit & Animate';
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      if (state.steps.length === 0 || state.stepIndex >= state.steps.length - 1) {
+        compileSklearnTrace();
+        applyStep(0);
+      }
+      state.isPlaying = true;
+      document.getElementById('skPlayIcon').textContent = '⏸';
+      document.getElementById('skPlayText').textContent = 'Pause';
+
+      const delay = parseInt(document.getElementById('skSpeedSelect').value, 10) || 160;
+      state.timerId = setInterval(() => {
+        if (!state.isPlaying) return;
+        if (state.stepIndex < state.steps.length - 1) {
+          applyStep(state.stepIndex + 1);
+        } else {
+          stopPlayback();
+        }
+      }, delay);
+    }
+
+    function stepForward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileSklearnTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex < state.steps.length - 1) {
+        applyStep(state.stepIndex + 1);
+      }
+    }
+
+    function stepBackward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileSklearnTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex > 0) {
+        applyStep(state.stepIndex - 1);
+      }
+    }
+
+    function resetEstimator() {
+      stopPlayback();
+      compileSklearnTrace();
+      applyStep(0);
+      centerTreeView();
+    }
+
+    // =========================================================================
+    // 6. TREE LAYOUT & DOM RENDERING
+    // =========================================================================
+    const NODE_WIDTH = 186;
+    const NODE_HEIGHT = 104;
+    const H_GAP = 24;
+    const V_GAP = 48;
+
+    function layoutTree() {
+      let leafCounter = 0;
+
+      function assignX(node) {
+        if (node.isLeaf) {
+          node.x = leafCounter * (NODE_WIDTH + H_GAP) + NODE_WIDTH / 2;
+          leafCounter++;
+        } else {
+          assignX(node.left);
+          assignX(node.right);
+          node.x = (node.left.x + node.right.x) / 2;
+        }
+        node.y = node.depth * (NODE_HEIGHT + V_GAP);
+      }
+
+      assignX(state.root);
+
+      const totalWidth = Math.max(NODE_WIDTH, leafCounter * (NODE_WIDTH + H_GAP) - H_GAP);
+      const maxDepth = getTreeMaxDepth(state.root);
+      const totalHeight = (maxDepth + 1) * (NODE_HEIGHT + V_GAP);
+      return { totalWidth, totalHeight };
+    }
+
+    function renderTree() {
+      const { totalWidth, totalHeight } = layoutTree();
+      const svg = document.getElementById('treeEdgesSvg');
+      const nodesLayer = document.getElementById('treeNodesLayer');
+
+      svg.setAttribute('width', totalWidth + 200);
+      svg.setAttribute('height', totalHeight + 200);
+
+      let svgHtml = '';
+      let nodesHtml = '';
+
+      function buildSubtree(node) {
+        const isPruneCand = state.pruneCandidateIds.has(node.id);
+        const isHovered = state.hoveredNodeId === node.id;
+        const isTraced = state.tracedNodeIds.has(node.id);
+
+        if (!node.isLeaf) {
+          const startX = node.x;
+          const startY = node.y + NODE_HEIGHT;
+
+          for (const side of ['left', 'right']) {
+            const child = node[side];
+            const endX = child.x;
+            const endY = child.y;
+            const midY = (startY + endY) / 2;
+
+            const edgePrune = isPruneCand && state.pruneCandidateIds.has(child.id);
+            const edgeTraced = isTraced && state.tracedNodeIds.has(child.id);
+            const edgeHovered = isHovered || state.hoveredNodeId === child.id;
+
+            const strokeColor = edgePrune ? '#9333ea' : edgeTraced ? '#059669' : edgeHovered ? '#d97706' : '#94a3b8';
+            const strokeWidth = edgePrune || edgeTraced || edgeHovered ? 2.8 : 1.8;
+            const dashAttr = edgePrune ? 'stroke-dasharray="5,3"' : '';
+
+            svgHtml += `<path d="M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" ${dashAttr} />`;
+
+            const badgeX = (startX + endX) / 2;
+            const badgeY = midY;
+            const symbol = side === 'left' ? '≤' : '>';
+            const badgeStroke = edgePrune ? '#9333ea' : edgeTraced ? '#059669' : '#cbd5e1';
+            const badgeText = edgePrune ? '#7e22ce' : edgeTraced ? '#047857' : '#475569';
+
+            svgHtml += `
+              <g transform="translate(${badgeX}, ${badgeY})">
+                <rect x="-11" y="-10" width="22" height="20" rx="6" fill="#ffffff" stroke="${badgeStroke}" stroke-width="1.3"></rect>
+                <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="${badgeText}" font-family="JetBrains Mono, monospace">${symbol}</text>
+              </g>
+            `;
+          }
+        }
+
+        const cardClasses = [
+          'node-card rounded-xl bg-white border-2 shadow-sm px-3 py-2 flex flex-col justify-between',
+          isPruneCand ? 'prune-candidate-node' : isHovered ? 'hovered-node' : isTraced ? 'traced-node' : node.isLeaf ? 'border-slate-300' : 'border-blue-200'
+        ].join(' ');
+
+        const pruneTag = isPruneCand && node.id === state.activeNodeId
+          ? `<span class="px-1.5 py-0.2 rounded bg-purple-600 text-white text-[9px] font-bold">PRUNE T_t</span>`
+          : '';
+
+        const headerHtml = `
+          <div class="flex items-center justify-between text-[10px] font-mono-code text-slate-500">
+            <span class="font-bold text-slate-800">Node #${node.id} (n=${node.stats.n})</span>
+            ${pruneTag || `<span>MSE ${node.stats.mse.toFixed(2)}</span>`}
+          </div>
+        `;
+
+        let bodyHtml = '';
+        if (!node.isLeaf) {
+          bodyHtml = `
+            <div class="my-1 px-2 py-1 rounded-md bg-blue-50/80 border border-blue-200/80 text-center">
+              <span class="font-mono-code text-xs font-bold text-blue-800">${FEATURE_LABELS[node.feature]} ≤ ${node.threshold.toFixed(2)}</span>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <div class="my-1 px-2 py-1 rounded-md bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <span class="text-[10px] font-semibold text-slate-500">Leaf ŷ:</span>
+              <span class="font-mono-code text-xs font-bold text-blue-700">${node.stats.mean.toFixed(2)}</span>
+            </div>
+          `;
+        }
+
+        const pct = clamp((node.stats.mean / 10) * 100, 0, 100).toFixed(1);
+        const barColor = isPruneCand ? '#9333ea' : '#2563eb';
+        const distBarHtml = `
+          <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden" title="Mean Target ŷ = ${node.stats.mean.toFixed(2)}">
+            <div style="width:${pct}%; background:${barColor}; height:100%;"></div>
+          </div>
+        `;
+
+        nodesHtml += `
+          <div class="${cardClasses}" data-node-card="${node.id}" style="left:${node.x}px; top:${node.y}px; width:${NODE_WIDTH}px; height:${NODE_HEIGHT}px;">
+            ${headerHtml}
+            ${bodyHtml}
+            ${distBarHtml}
+          </div>
+        `;
+
+        if (!node.isLeaf) {
+          buildSubtree(node.left);
+          buildSubtree(node.right);
+        }
+      }
+
+      buildSubtree(state.root);
+      svg.innerHTML = svgHtml;
+      nodesLayer.innerHTML = nodesHtml;
+      applyTreeTransform();
+    }
+
+    function applyTreeTransform() {
+      const layer = document.getElementById('treeTransformLayer');
+      layer.style.transform = `translate(${state.treePanX}px, ${state.treePanY}px) scale(${state.treeZoom})`;
+      document.getElementById('zoomLabel').textContent = `${Math.round(state.treeZoom * 100)}%`;
+    }
+
+    // Smooth focal-point zoom centered at (focalX, focalY) inside treeViewport
+    function zoomTreeAtPoint(newZoom, focalX, focalY) {
+      const oldZoom = state.treeZoom;
+      const clampedZoom = clamp(newZoom, MIN_TREE_ZOOM, MAX_TREE_ZOOM);
+      if (Math.abs(clampedZoom - oldZoom) < 1e-5) return;
+
+      const ratio = clampedZoom / oldZoom;
+      state.treePanX = focalX - (focalX - state.treePanX) * ratio;
+      state.treePanY = focalY - (focalY - state.treePanY) * ratio;
+      state.treeZoom = clampedZoom;
+      applyTreeTransform();
+    }
+
+    function centerTreeView() {
+      const viewport = document.getElementById('treeViewport');
+      const { totalWidth, totalHeight } = layoutTree();
+      const vw = viewport.clientWidth || 600;
+      const vh = viewport.clientHeight || 500;
+
+      const fitScaleX = (vw - 48) / Math.max(NODE_WIDTH, totalWidth);
+      const fitScaleY = (vh - 64) / Math.max(NODE_HEIGHT, totalHeight);
+      state.treeZoom = clamp(Math.min(1.0, fitScaleX, fitScaleY), MIN_TREE_ZOOM, 1.15);
+
+      state.treePanX = (vw - totalWidth * state.treeZoom) / 2;
+      state.treePanY = 24;
+      applyTreeTransform();
+    }
+
+    // =========================================================================
+    // 7. TARGET AXIS CANVAS RENDERING (2D & 3D)
+    // =========================================================================
+    function renderSpace() {
+      const container = document.getElementById('plotContainer');
+      const canvas = document.getElementById('spaceCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.dim === 2) {
+        render2DRegressionTarget(ctx, w, h);
+      } else {
+        render3DRegressionTarget(ctx, w, h);
+      }
+
+      if (state.scan.active || state.rejectedReason) {
+        drawScanHud(ctx, w);
+      }
+
+      ctx.restore();
+    }
+
+    function drawScanHud(ctx, w) {
+      let text = '';
+      if (state.scan.active) {
+        const featName = FEATURE_LABELS[state.scan.feature];
+        const bestPart = state.scan.bestThreshold !== null
+          ? `Best: ${FEATURE_LABELS[state.scan.bestFeature]} ≤ ${state.scan.bestThreshold.toFixed(2)} (Weighted ΔMSE: +${state.scan.bestGain.toFixed(3)})`
+          : 'No valid split yet';
+        text = `Probe: ${featName} ≤ ${state.scan.threshold.toFixed(2)}  •  ${bestPart}`;
+      }
+      const displayText = state.rejectedReason ? state.rejectedReason : text;
+      if (!displayText) return;
+
+      ctx.save();
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(displayText).width;
+      const boxW = Math.min(w - 24, tw + 24);
+      const boxH = 26;
+      const bx = (w - boxW) / 2;
+      const by = 10;
+
+      const isPruneBanner = state.pruneCandidateIds.size > 0;
+      ctx.fillStyle = isPruneBanner
+        ? 'rgba(88, 28, 135, 0.94)'
+        : state.rejectedReason
+          ? 'rgba(136, 19, 55, 0.94)'
+          : 'rgba(15, 23, 42, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 8);
+      ctx.fill();
+
+      ctx.fillStyle = isPruneBanner ? '#f3e8ff' : state.rejectedReason ? '#fecdd3' : '#fbbf24';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(displayText, w / 2, by + boxH / 2);
+      ctx.restore();
+    }
+
+    function get2DPlotMetrics(w, h) {
+      const padL = 52;
+      const padR = 24;
+      const padT = 28;
+      const padB = 46;
+      const plotW = Math.max(40, w - padL - padR);
+      const plotH = Math.max(40, h - padT - padB);
+      return {
+        padL,
+        padR,
+        padT,
+        padB,
+        plotW,
+        plotH,
+        toPxX: (x) => padL + (x / 10) * plotW,
+        toPxY: (y) => padT + plotH - (y / 10) * plotH,
+        fromPxX: (px) => clamp(((px - padL) / plotW) * 10, 0, 10),
+        fromPxY: (py) => clamp(((padT + plotH - py) / plotH) * 10, 0, 10)
+      };
+    }
+
+    function draw2DAxesAndGrid(ctx, w, h, m) {
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(m.padL, m.padT, m.plotW, m.plotH);
+
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= 10; v += 2) {
+        const gx = m.toPxX(v);
+        const gy = m.toPxY(v);
+        ctx.beginPath(); ctx.moveTo(gx, m.padT); ctx.lineTo(gx, m.padT + m.plotH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(m.padL, gy); ctx.lineTo(m.padL + m.plotW, gy); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(m.padL, m.padT, m.plotW, m.plotH);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.toPxX(v), m.padT + m.plotH + 6);
+      }
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.padL - 8, m.toPxY(v));
+      }
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Feature X₁', m.padL + m.plotW / 2, h - 6);
+
+      ctx.save();
+      ctx.translate(15, m.padT + m.plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('Target y', 0, 0);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function render2DRegressionTarget(ctx, w, h) {
+      const m = get2DPlotMetrics(w, h);
+      draw2DAxesAndGrid(ctx, w, h, m);
+
+      const leaves = collectLeaves(state.root);
+
+      // 1. Leaf Interval Bands & Step Prediction Lines
+      for (const leaf of leaves) {
+        const xMin = m.toPxX(leaf.bounds.x1[0]);
+        const xMax = m.toPxX(leaf.bounds.x1[1]);
+        const yHatPx = m.toPxY(leaf.stats.mean);
+        const isPruneLeaf = state.pruneCandidateIds.has(leaf.id);
+
+        if (isPruneLeaf) {
+          ctx.fillStyle = 'rgba(147, 51, 234, 0.14)';
+          ctx.fillRect(xMin, m.padT, xMax - xMin, m.plotH);
+        } else if (state.tracedNodeIds.has(leaf.id)) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+          ctx.fillRect(xMin, m.padT, xMax - xMin, m.plotH);
+        }
+
+        ctx.save();
+        ctx.strokeStyle = isPruneLeaf ? '#9333ea' : '#2563eb';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(xMin, yHatPx);
+        ctx.lineTo(xMax, yHatPx);
+        ctx.stroke();
+
+        if (xMax - xMin > 34) {
+          ctx.fillStyle = isPruneLeaf ? '#7e22ce' : '#1d4ed8';
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`ŷ=${leaf.stats.mean.toFixed(1)}`, (xMin + xMax) / 2, Math.max(m.padT + 14, yHatPx - 4));
+        }
+        ctx.restore();
+      }
+
+      // 2. Active / Hovered Node Full Vertical Strip Highlight
+      if (state.hoveredNodeId !== null) {
+        const hNode = findNodeById(state.root, state.hoveredNodeId);
+        if (hNode) {
+          const xMin = m.toPxX(hNode.bounds.x1[0]);
+          const xMax = m.toPxX(hNode.bounds.x1[1]);
+          const isPruneRoot = state.pruneCandidateIds.has(hNode.id);
+          ctx.save();
+          ctx.fillStyle = isPruneRoot ? 'rgba(147, 51, 234, 0.10)' : 'rgba(245, 158, 11, 0.14)';
+          ctx.fillRect(xMin, m.padT, xMax - xMin, m.plotH);
+          ctx.strokeStyle = isPruneRoot ? '#9333ea' : '#d97706';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(xMin, m.padT, xMax - xMin, m.plotH);
+          ctx.restore();
+        }
+      }
+
+      // 3. Vertical Split Thresholds
+      function drawSplitVerticals(node) {
+        if (!node || node.isLeaf) return;
+        const px = m.toPxX(node.threshold);
+        const isPrune = state.pruneCandidateIds.has(node.id);
+        const isHovered = state.hoveredNodeId === node.id;
+        ctx.save();
+        ctx.strokeStyle = isPrune ? '#9333ea' : isHovered ? '#d97706' : '#94a3b8';
+        ctx.lineWidth = isPrune || isHovered ? 2.5 : 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(px, m.padT);
+        ctx.lineTo(px, m.padT + m.plotH);
+        ctx.stroke();
+        ctx.restore();
+
+        drawSplitVerticals(node.left);
+        drawSplitVerticals(node.right);
+      }
+      drawSplitVerticals(state.root);
+
+      // 4. Candidate Probe Line & Best-So-Far Dashed Emerald Line
+      if (state.scan.active && state.scan.nodeId !== null) {
+        ctx.save();
+        ctx.strokeStyle = state.rejectedReason ? '#e11d48' : '#d97706';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([]);
+        const cx = m.toPxX(state.scan.threshold);
+        ctx.beginPath();
+        ctx.moveTo(cx, m.padT);
+        ctx.lineTo(cx, m.padT + m.plotH);
+        ctx.stroke();
+
+        if (state.scan.bestThreshold !== null) {
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 2.8;
+          ctx.setLineDash([6, 4]);
+          const bx = m.toPxX(state.scan.bestThreshold);
+          ctx.beginPath();
+          ctx.moveTo(bx, m.padT);
+          ctx.lineTo(bx, m.padT + m.plotH);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 5. Residual Lines & Sample Points
+      for (const leaf of leaves) {
+        const yHatPx = m.toPxY(leaf.stats.mean);
+        for (const idx of leaf.indices) {
+          const p = state.points[idx];
+          const px = m.toPxX(p.x1);
+          const py = m.toPxY(p.y);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(225, 29, 72, 0.45)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px, yHatPx);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      for (const p of state.points) {
+        const px = m.toPxX(p.x1);
+        const py = m.toPxY(p.y);
+        const isPtHovered = state.hoveredPointId === p.id;
+        ctx.beginPath();
+        ctx.arc(px, py, isPtHovered ? 6.5 : 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = isPtHovered ? '#d97706' : '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+    }
+
+    // 3D Projection Helper
+    function create3DProjector(w, h) {
+      const cx = w / 2;
+      const cy = h / 2 + 12;
+      const scale = Math.min(w, h) * 0.056 * state.camZoom;
+      const cosY = Math.cos(state.camYaw);
+      const sinY = Math.sin(state.camYaw);
+      const cosP = Math.cos(state.camPitch);
+      const sinP = Math.sin(state.camPitch);
+
+      return function project(x1, x2, z) {
+        const nx = (x1 - 5) / 5;
+        const ny = (x2 - 5) / 5;
+        const nz = (z - 5) / 5;
+
+        const rx = nx * cosY - ny * sinY;
+        const ry = nx * sinY + ny * cosY;
+
+        const sx = rx;
+        const sy = ry * sinP - nz * cosP;
+        const depth = ry * cosP + nz * sinP;
+
+        return {
+          x: cx + sx * scale * 5,
+          y: cy + sy * scale * 5,
+          depth
+        };
+      };
+    }
+
+    function draw3DCubeWireframe(ctx, proj) {
+      const corners = [
+        [0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0],
+        [0, 0, 10], [10, 0, 10], [10, 10, 10], [0, 10, 10]
+      ].map(c => proj(c[0], c[1], c[2]));
+
+      const edges = [
+        [0, 1], [1, 2], [2, 3], [3, 0],
+        [4, 5], [5, 6], [6, 7], [7, 4],
+        [0, 4], [1, 5], [2, 6], [3, 7]
+      ];
+
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let v = 2; v <= 8; v += 2) {
+        const a1 = proj(v, 0, 0), b1 = proj(v, 10, 0);
+        ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.stroke();
+        const a2 = proj(0, v, 0), b2 = proj(10, v, 0);
+        ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      for (const [i, j] of edges) {
+        ctx.beginPath();
+        ctx.moveTo(corners[i].x, corners[i].y);
+        ctx.lineTo(corners[j].x, corners[j].y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const lx1 = proj(11.1, 0, 0);
+      const lx2 = proj(0, 11.1, 0);
+      const lz = proj(0, 0, 11.1);
+      ctx.fillText('X₁', lx1.x, lx1.y);
+      ctx.fillText('X₂', lx2.x, lx2.y);
+      ctx.fillText('Target y', lz.x, lz.y);
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      const o = proj(0, 0, 0);
+      const ax1 = proj(10, 0, 0), ax2 = proj(0, 10, 0), az = proj(0, 0, 10);
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(ax1.x, ax1.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(ax2.x, ax2.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(az.x, az.y); ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function draw3DBox(ctx, proj, b, fillStyle, strokeStyle, lineWidth = 1.8) {
+      const [x0, x1] = b.x1;
+      const [y0, y1] = b.x2;
+      const [z0, z1] = b.z;
+
+      const pts = [
+        proj(x0, y0, z0), proj(x1, y0, z0), proj(x1, y1, z0), proj(x0, y1, z0),
+        proj(x0, y0, z1), proj(x1, y0, z1), proj(x1, y1, z1), proj(x0, y1, z1)
+      ];
+
+      const faces = [
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [2, 3, 7, 6],
+        [1, 2, 6, 5],
+        [3, 0, 4, 7]
+      ];
+
+      ctx.save();
+      ctx.fillStyle = fillStyle;
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+
+      for (const f of faces) {
+        ctx.beginPath();
+        ctx.moveTo(pts[f[0]].x, pts[f[0]].y);
+        for (let k = 1; k < 4; k++) ctx.lineTo(pts[f[k]].x, pts[f[k]].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function draw3DSplitPlane(ctx, proj, bounds, feature, threshold, fillStyle, strokeStyle) {
+      const [x0, x1] = bounds.x1;
+      const [y0, y1] = bounds.x2;
+      const quad = feature === 'x1'
+        ? [proj(threshold, y0, 0), proj(threshold, y1, 0), proj(threshold, y1, 10), proj(threshold, y0, 10)]
+        : [proj(x0, threshold, 0), proj(x1, threshold, 0), proj(x1, threshold, 10), proj(x0, threshold, 10)];
+
+      ctx.save();
+      ctx.fillStyle = fillStyle;
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(quad[0].x, quad[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(quad[i].x, quad[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render3DRegressionTarget(ctx, w, h) {
+      const proj = create3DProjector(w, h);
+      draw3DCubeWireframe(ctx, proj);
+
+      const leaves = collectLeaves(state.root);
+
+      // 1. Leaf Prediction Surface Patches at z = ŷ
+      for (const leaf of leaves) {
+        const [x0, x1] = leaf.bounds.x1;
+        const [y0, y1] = leaf.bounds.x2;
+        const zHat = leaf.stats.mean;
+        const isPruneLeaf = state.pruneCandidateIds.has(leaf.id);
+        const isLeafHovered = state.hoveredNodeId === leaf.id;
+
+        const quad = [
+          proj(x0, y0, zHat),
+          proj(x1, y0, zHat),
+          proj(x1, y1, zHat),
+          proj(x0, y1, zHat)
+        ];
+
+        ctx.save();
+        ctx.fillStyle = isPruneLeaf
+          ? 'rgba(147, 51, 234, 0.34)'
+          : isLeafHovered
+            ? 'rgba(245, 158, 11, 0.34)'
+            : 'rgba(37, 99, 235, 0.22)';
+        ctx.strokeStyle = isPruneLeaf ? '#9333ea' : isLeafHovered ? '#d97706' : '#2563eb';
+        ctx.lineWidth = isPruneLeaf || isLeafHovered ? 2.4 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(quad[0].x, quad[0].y);
+        for (let k = 1; k < 4; k++) ctx.lineTo(quad[k].x, quad[k].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Full-Height 3D Column Highlight (y in [0, 10]) for Active / Hovered / Prune-Candidate Node
+      let highlightedIndices = null;
+      if (state.hoveredNodeId !== null) {
+        const hNode = findNodeById(state.root, state.hoveredNodeId);
+        if (hNode) {
+          highlightedIndices = new Set(hNode.indices);
+          const isPruneRoot = state.pruneCandidateIds.has(hNode.id);
+          draw3DBox(
+            ctx,
+            proj,
+            { x1: [...hNode.bounds.x1], x2: [...hNode.bounds.x2], z: [0, 10] },
+            isPruneRoot ? 'rgba(147, 51, 234, 0.11)' : 'rgba(245, 158, 11, 0.11)',
+            isPruneRoot ? '#9333ea' : '#d97706',
+            2.0
+          );
+        }
+      }
+
+      // 3. Scan Cutting Planes (Current Probe + Best So Far)
+      if (state.scan.active && state.scan.nodeId !== null) {
+        const sNode = findNodeById(state.root, state.scan.nodeId);
+        if (sNode) {
+          draw3DSplitPlane(
+            ctx,
+            proj,
+            sNode.bounds,
+            state.scan.feature,
+            state.scan.threshold,
+            state.rejectedReason ? 'rgba(225, 29, 72, 0.18)' : 'rgba(217, 119, 6, 0.22)',
+            state.rejectedReason ? '#e11d48' : '#d97706'
+          );
+          if (state.scan.bestThreshold !== null) {
+            draw3DSplitPlane(
+              ctx,
+              proj,
+              sNode.bounds,
+              state.scan.bestFeature,
+              state.scan.bestThreshold,
+              'rgba(5, 150, 105, 0.22)',
+              '#059669'
+            );
+          }
+        }
+      }
+
+      // 4. Residual Lines & Depth-Sorted Points
+      const pointItems = [];
+      for (const leaf of leaves) {
+        const zHat = leaf.stats.mean;
+        for (const idx of leaf.indices) {
+          const pt = state.points[idx];
+          const scrPt = proj(pt.x1, pt.x2, pt.y);
+          const scrHat = proj(pt.x1, pt.x2, zHat);
+          pointItems.push({ pt, scrPt, scrHat });
+        }
+      }
+
+      pointItems.sort((a, b) => b.scrPt.depth - a.scrPt.depth);
+
+      for (const item of pointItems) {
+        const { pt, scrPt, scrHat } = item;
+        const isHighlighted = highlightedIndices && highlightedIndices.has(pt.id);
+
+        ctx.save();
+        ctx.strokeStyle = isHighlighted ? 'rgba(217, 119, 6, 0.85)' : 'rgba(225, 29, 72, 0.45)';
+        ctx.lineWidth = isHighlighted ? 1.8 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(scrPt.x, scrPt.y);
+        ctx.lineTo(scrHat.x, scrHat.y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(scrPt.x, scrPt.y, isHighlighted ? 6.0 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = isHighlighted ? '#d97706' : '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+    }
+
+    // =========================================================================
+    // 8. UI SYNCHRONIZATION & EVENT HANDLERS
+    // =========================================================================
+    function updateHeaderUI() {
+      const btn2D = document.getElementById('btnDim2D');
+      const btn3D = document.getElementById('btnDim3D');
+
+      btn2D.className = state.dim === 2
+        ? 'px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs'
+        : 'px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900';
+
+      btn3D.className = state.dim === 3
+        ? 'px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs'
+        : 'px-2.5 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900';
+
+      document.getElementById('btnReset3D').classList.toggle('hidden', state.dim !== 3);
+
+      const plotTitle = document.getElementById('plotTitle');
+      const plotSubtitle = document.getElementById('plotSubtitle');
+      if (state.dim === 2) {
+        plotTitle.textContent = '2D Regression Fit (X₁ vs. Target y)';
+        plotSubtitle.textContent = 'Amber = current candidate • Dashed green = best valid split so far';
+      } else {
+        plotTitle.textContent = '3D Regression Step Fit (X₁, X₂ vs. Target y)';
+        plotSubtitle.textContent = 'Drag to rotate 3D step patches & residuals • Hover nodes for full vertical columns';
+      }
+    }
+
+    function renderAll() {
+      updateHeaderUI();
+      renderTree();
+      renderSpace();
+    }
+
+    function loadDataset(id) {
+      state.datasetId = id;
+      const gen = DATASETS[id] || DATASETS.piecewise_outlier;
+      state.points = gen();
+      state.hoveredNodeId = null;
+      state.hoveredPointId = null;
+      state.tracedNodeIds.clear();
+      resetEstimator();
+    }
+
+    function setupEvents() {
+      document.getElementById('btnDim2D').addEventListener('click', () => {
+        if (state.dim === 2) return;
+        state.dim = 2;
+        resetEstimator();
+      });
+
+      document.getElementById('btnDim3D').addEventListener('click', () => {
+        if (state.dim === 3) return;
+        state.dim = 3;
+        resetEstimator();
+      });
+
+      document.getElementById('datasetSelect').addEventListener('change', (e) => {
+        loadDataset(e.target.value);
+      });
+
+      document.getElementById('btnSkPlay').addEventListener('click', () => togglePlayback());
+      document.getElementById('btnSkBack').addEventListener('click', () => stepBackward());
+      document.getElementById('btnSkStep').addEventListener('click', () => stepForward());
+      document.getElementById('btnSkReset').addEventListener('click', () => resetEstimator());
+
+      document.getElementById('skSpeedSelect').addEventListener('change', () => {
+        if (state.isPlaying) {
+          stopPlayback();
+          togglePlayback();
+        }
+      });
+
+      const hpIds = [
+        'hpSplitter', 'hpMaxDepth', 'hpMinSamplesSplit', 'hpMinSamplesLeaf',
+        'hpMaxFeatures', 'hpMaxLeafNodes', 'hpMinImpurityDecrease', 'hpCcpAlpha', 'hpRandomState'
+      ];
+      for (const id of hpIds) {
+        document.getElementById(id).addEventListener('change', () => resetEstimator());
+      }
+
+      // Tree Zoom & Center Controls
+      const treeViewport = document.getElementById('treeViewport');
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const vw = treeViewport.clientWidth || 600;
+        const vh = treeViewport.clientHeight || 500;
+        zoomTreeAtPoint(state.treeZoom * 1.18, vw / 2, vh / 2);
+      });
+
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const vw = treeViewport.clientWidth || 600;
+        const vh = treeViewport.clientHeight || 500;
+        zoomTreeAtPoint(state.treeZoom / 1.18, vw / 2, vh / 2);
+      });
+
+      document.getElementById('btnCenterTree').addEventListener('click', () => centerTreeView());
+
+      document.getElementById('btnReset3D').addEventListener('click', () => {
+        state.camYaw = -0.785;
+        state.camPitch = 0.52;
+        state.camZoom = 1.0;
+        renderSpace();
+      });
+
+      // Node Hover Highlighting
+      const nodesLayer = document.getElementById('treeNodesLayer');
+      nodesLayer.addEventListener('mouseover', (e) => {
+        const card = e.target.closest('[data-node-card]');
+        const newId = card ? Number(card.dataset.nodeCard) : state.activeNodeId;
+        if (state.hoveredNodeId !== newId) {
+          state.hoveredNodeId = newId;
+          renderTree();
+          renderSpace();
+        }
+      });
+
+      nodesLayer.addEventListener('mouseleave', () => {
+        if (state.hoveredNodeId !== state.activeNodeId) {
+          state.hoveredNodeId = state.activeNodeId;
+          renderTree();
+          renderSpace();
+        }
+      });
+
+      // Tree Viewport Pan & Focal-Point Wheel Zoom
+      treeViewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('[data-node-card]')) return;
+        state.isPanningTree = true;
+        state.panStartMouse = { x: e.clientX, y: e.clientY };
+        state.panStartOffset = { x: state.treePanX, y: state.treePanY };
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (state.isPanningTree) {
+          state.treePanX = state.panStartOffset.x + (e.clientX - state.panStartMouse.x);
+          state.treePanY = state.panStartOffset.y + (e.clientY - state.panStartMouse.y);
+          applyTreeTransform();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.isPanningTree = false;
+        state.isDragging3D = false;
+      });
+
+      treeViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = treeViewport.getBoundingClientRect();
+        const focalX = e.clientX - rect.left;
+        const focalY = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        zoomTreeAtPoint(state.treeZoom * factor, focalX, focalY);
+      }, { passive: false });
+
+      // Space Canvas Hover & 3D Camera Orbit
+      const spaceCanvas = document.getElementById('spaceCanvas');
+
+      spaceCanvas.addEventListener('mousedown', (e) => {
+        if (state.dim === 3) {
+          state.isDragging3D = true;
+          state.lastMouse3D = { x: e.clientX, y: e.clientY };
+        }
+      });
+
+      spaceCanvas.addEventListener('mousemove', (e) => {
+        const rect = spaceCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        if (state.dim === 3) {
+          if (state.isDragging3D) {
+            const dx = e.clientX - state.lastMouse3D.x;
+            const dy = e.clientY - state.lastMouse3D.y;
+            state.camYaw += dx * 0.01;
+            state.camPitch = clamp(state.camPitch + dy * 0.008, -1.25, 1.25);
+            state.lastMouse3D = { x: e.clientX, y: e.clientY };
+            renderSpace();
+          }
+          return;
+        }
+
+        const m = get2DPlotMetrics(rect.width, rect.height);
+        if (mx < m.padL || mx > m.padL + m.plotW || my < m.padT || my > m.padT + m.plotH) {
+          if (state.tracedNodeIds.size > 0 || state.hoveredPointId !== null) {
+            state.tracedNodeIds.clear();
+            state.hoveredPointId = null;
+            renderTree();
+            renderSpace();
+          }
+          return;
+        }
+
+        const fx = m.fromPxX(mx);
+        let nearestId = null;
+        let minDist = 14;
+        for (const p of state.points) {
+          const px = m.toPxX(p.x1);
+          const py = m.toPxY(p.y);
+          const d = Math.hypot(mx - px, my - py);
+          if (d < minDist) {
+            minDist = d;
+            nearestId = p.id;
+          }
+        }
+
+        const traced = new Set();
+        let curr = state.root;
+        while (curr) {
+          traced.add(curr.id);
+          if (curr.isLeaf) break;
+          curr = fx <= curr.threshold ? curr.left : curr.right;
+        }
+
+        state.hoveredPointId = nearestId;
+        state.tracedNodeIds = traced;
+        renderTree();
+        renderSpace();
+      });
+
+      spaceCanvas.addEventListener('mouseleave', () => {
+        if (state.tracedNodeIds.size > 0 || state.hoveredPointId !== null) {
+          state.tracedNodeIds.clear();
+          state.hoveredPointId = null;
+          renderTree();
+          renderSpace();
+        }
+      });
+
+      spaceCanvas.addEventListener('wheel', (e) => {
+        if (state.dim === 3) {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.08 : -0.08;
+          state.camZoom = clamp(state.camZoom + delta, 0.55, 1.85);
+          renderSpace();
+        }
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        renderSpace();
+      });
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupEvents();
+      loadDataset('piecewise_outlier');
+    });
+  </script>
+</body>
+</html>

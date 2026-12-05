@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CART Lecture Studio — Center & Zoom</title>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Main Application Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top Lecture Header */
+    .topbar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: var(--accent);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented Pill Switches */
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-main);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-panel);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    .seg-btn.active-emerald {
+      background: var(--bg-panel);
+      color: var(--emerald);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Select & Action Buttons */
+    .select-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+    }
+
+    .select-box label {
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .select-box select {
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+    }
+
+    .btn-amber {
+      background: var(--amber-soft);
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .btn-amber:hover {
+      background: #fef3c7;
+    }
+
+    /* Lecture Metrics & Formula Bar */
+    .metrics-bar {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .formula-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stat-chip strong {
+      color: var(--text-main);
+      font-weight: 800;
+    }
+
+    .stat-chip.highlight strong {
+      color: var(--accent);
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 12px;
+      padding: 12px 16px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1024px) {
+      html, body { overflow: auto; }
+      .app-shell { height: auto; min-height: 100vh; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+      .pane { min-height: 520px; }
+    }
+
+    .pane {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+
+    .pane-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .pane-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .pane-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Interactive Tree Viewport */
+    .tree-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .tree-viewport:active {
+      cursor: grabbing;
+    }
+
+    .tree-transform-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+
+    #treeSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #treeNodesLayer {
+      position: relative;
+    }
+
+    /* Tree Node Cards */
+    .node-card {
+      position: absolute;
+      background: #ffffff;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+      cursor: default;
+    }
+
+    .node-card:hover {
+      z-index: 25;
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.16);
+    }
+
+    .node-card.is-hovered {
+      z-index: 30;
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25), 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+
+    .node-card.on-query-path {
+      z-index: 28;
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.26), 0 8px 18px rgba(5, 150, 105, 0.16);
+    }
+
+    .node-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .node-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .node-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .feat-pills {
+      display: inline-flex;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .feat-pill {
+      border: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .feat-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .split-readout {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+      text-align: center;
+      margin: 4px 0;
+    }
+
+    .node-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      margin: 4px 0 7px;
+    }
+
+    .node-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--amber);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    .node-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .mini-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .mini-btn.opt {
+      background: var(--amber-soft);
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .mini-btn.opt:hover {
+      background: #fef3c7;
+    }
+
+    .mini-btn.prune {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+      flex: 0 0 auto;
+    }
+
+    .mini-btn.prune:hover {
+      background: #fee2e2;
+    }
+
+    .mini-btn.split {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+
+    .mini-btn.split:hover {
+      background: #1d4ed8;
+    }
+
+    /* Distribution & Value Bars inside Nodes */
+    .dist-bar {
+      height: 8px;
+      width: 100%;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin: 5px 0;
+    }
+
+    .leaf-pred-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      text-align: center;
+      margin: 4px 0 6px;
+    }
+
+    /* Feature Space Canvas Container */
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      background: #ffffff;
+    }
+
+    #spaceCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .zoom-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .zoom-btn:hover {
+      background: var(--bg-app);
+    }
+
+    /* Keep the animation visible in short browser windows and embedded previews. */
+    @media (max-height: 620px) and (min-width: 1025px) {
+      html, body { overflow: auto; }
+      .app-shell { height: auto; min-height: 100vh; }
+      .workspace { min-height: 480px; overflow: visible; }
+      .pane { min-height: 440px; }
+      .canvas-wrap { min-height: 300px; }
+    }
+
+    /* Fast midpoint search previews on the existing node cards. */
+    .node-card.is-searching { border-color: #8b5cf6; box-shadow: 0 0 0 3px #ede9fe; }
+    .node-card.is-searching .split-readout { color: #6d28d9; }
+    .node-card.is-optimal { border-color: #059669; box-shadow: 0 0 0 3px #d1fae5; }
+    .node-card.is-searching .feat-pill.active { background: #7c3aed; }
+    .node-card.is-search-muted { opacity: 0.42; }
+    .node-card button:disabled, .node-card input:disabled { cursor: default; opacity: 0.55; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    @media (max-width: 1024px) { .pane { min-height: 560px; } .tree-viewport { min-height: 400px; } .canvas-wrap { min-height: 360px; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP LECTURE TOOLBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">CART</div>
+        <div>
+          <div class="brand-title">Classification &amp; Regression Trees — Lecture Studio</div>
+          <div class="brand-sub">Build &amp; tune splits directly on the tree &bull; Optimal searches midpoints across all available features</div>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <!-- Task Switch -->
+        <div class="seg-group" role="group" aria-label="Task Type">
+          <button id="btnTaskCls" class="seg-btn active">Classification (Gini)</button>
+          <button id="btnTaskReg" class="seg-btn">Regression (MSE)</button>
+        </div>
+
+        <!-- Dimension Switch -->
+        <div class="seg-group" role="group" aria-label="Dimensions">
+          <button id="btnDim2D" class="seg-btn active-emerald">2D Space (X₁, X₂)</button>
+          <button id="btnDim3D" class="seg-btn">3D Space (X₁, X₂, X₃)</button>
+        </div>
+
+        <!-- Dataset Selector -->
+        <div class="select-box">
+          <label for="datasetSelect">Dataset</label>
+          <select id="datasetSelect"></select>
+        </div>
+
+        <!-- Lecture Quick Actions -->
+        <button id="btnAutoGrow" class="btn btn-amber" title="Grow optimal greedy CART tree up to depth 3">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Auto-Grow (Depth 3)
+        </button>
+        <button id="btnResetTree" class="btn" title="Collapse tree back to a single root node">
+          Reset to Root
+        </button>
+      </div>
+    </header>
+
+    <!-- LECTURE METRICS & FORMULA BAR -->
+    <div class="metrics-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <button id="btnToggleFormula" class="btn" style="padding:3px 9px; font-size:11.5px;">
+          Show Split Formula
+        </button>
+        <span id="formulaDisplay" class="formula-pill" style="display:none;"></span>
+      </div>
+
+      <div class="stats-group">
+        <span class="stat-chip">Leaves: <strong id="statLeaves">1</strong></span>
+        <span class="stat-chip">Depth: <strong id="statDepth">0</strong></span>
+        <span class="stat-chip highlight"><span id="statLossName">Weighted Gini</span>: <strong id="statLoss">0.000</strong></span>
+        <span class="stat-chip"><span id="statScoreName">Accuracy</span>: <strong id="statScore">0.0%</strong></span>
+      </div>
+    </div>
+
+    <div id="searchAnnouncement" class="sr-only" role="status" aria-live="polite"></div>
+
+    <!-- MAIN SPLIT WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT PANE: DIRECT ON-TREE BUILDER -->
+      <section class="pane">
+        <div class="pane-header">
+          <div>
+            <div class="pane-title">Interactive Decision Tree (Direct On-Node Editing)</div>
+            <div class="pane-hint">Click <strong>+ Split Node</strong> on any leaf &bull; Drag sliders to move splits live &bull; Hover node to highlight region</div>
+          </div>
+          <div class="zoom-controls">
+            <button id="btnZoomOut" class="zoom-btn" title="Zoom Out">−</button>
+            <span id="zoomLabel" style="font-family:var(--font-mono); font-size:11.5px; min-width:42px; text-align:center;">100%</span>
+            <button id="btnZoomIn" class="zoom-btn" title="Zoom In">+</button>
+            <button id="btnCenterTree" class="zoom-btn" style="margin-left:4px;" title="Fit and center the entire tree">Center</button>
+          </div>
+        </div>
+
+        <div id="treeViewport" class="tree-viewport">
+          <div id="treeTransformLayer" class="tree-transform-layer">
+            <svg id="treeSvg"></svg>
+            <div id="treeNodesLayer"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: SYNCHRONIZED 2D & 3D FEATURE SPACE -->
+      <section class="pane">
+        <div class="pane-header">
+          <div>
+            <div id="spaceTitle" class="pane-title">2D Feature Space (X₁, X₂) &amp; Orthogonal Partitions</div>
+            <div id="spaceHint" class="pane-hint">Hover over any point or region to trace its path down the tree</div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <!-- Class Pills / Regression Color Scale directly on the Plot Panel -->
+            <div class="legend-group" id="legendContainer"></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="spaceCanvas"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CART LECTURE STUDIO — ZERO-DEPENDENCY PURE JS IMPLEMENTATION
+     * ============================================================================
+     */
+
+    // Colorblind-safe high-contrast academic palette (2-Class Classification)
+    const CLASS_INFO = [
+      { id: 0, name: 'Class A', short: 'A', hex: '#2563eb', fill2D: 'rgba(37, 99, 235, 0.16)', fill3D: 'rgba(37, 99, 235, 0.18)', badgeBg: '#dbeafe', badgeText: '#1e40af' },
+      { id: 1, name: 'Class B', short: 'B', hex: '#ea580c', fill2D: 'rgba(234, 88, 12, 0.16)', fill3D: 'rgba(234, 88, 12, 0.18)', badgeBg: '#ffedd5', badgeText: '#9a3412' }
+    ];
+
+    // Deterministic Pseudo-Random Generator for reproducible lecture datasets
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const DATASETS = {
+      classification: [
+        { key: 'clusters', label: '2-Class Clusters' },
+        { key: 'moons', label: 'Moons / Nonlinear' },
+        { key: 'xor', label: 'XOR / Checkerboard' },
+        { key: 'iris', label: 'Linear Separation' },
+        { key: 'greedy_trap', label: 'Greedy Trap (Lookahead)' }
+      ],
+      regression: [
+        { key: 'sine', label: 'Sine Wave + Noise' },
+        { key: 'step', label: 'Step Function' },
+        { key: 'saddle', label: '2D Saddle / Plane' },
+        { key: 'hills', label: 'Concentric Hills' },
+        { key: 'greedy_trap', label: 'Greedy Trap (Lookahead)' }
+      ]
+    };
+
+    // Global State
+    const state = {
+      task: 'classification', // 'classification' | 'regression'
+      dim: '2d',              // '2d' | '3d'
+      datasetKey: 'clusters',
+      showFormula: false,
+      points: [],
+      root: null,
+      nextNodeId: 1,
+      hoveredNodeId: null,
+      queryPathIds: new Set(),
+      hoverPoint: null,
+      splitSearch: null,
+      searchFrameId: null,
+      // Tree pan & zoom
+      treePanX: 40,
+      treePanY: 26,
+      treeScale: 1,
+      treeFitToView: true,
+      isDraggingTree: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      // 3D Camera Orbit
+      camYaw: -0.68,
+      camPitch: 0.44,
+      camZoom: 1.0,
+      isDragging3D: false,
+      lastMouse3D: { x: 0, y: 0 }
+    };
+
+    function clamp010(v) {
+      return Math.max(0.2, Math.min(9.8, Number(v.toFixed(2))));
+    }
+
+    /**
+     * ============================================================================
+     * DATASET GENERATOR (CLEAN, DIDACTIC SAMPLES IN [0, 10]^3)
+     * ============================================================================
+     */
+    function generateDataset(task, key) {
+      const rand = mulberry32(task === 'classification' ? 104729 : 224737);
+      const gauss = () => {
+        const u = Math.max(1e-6, rand());
+        const v = rand();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      };
+      const pts = [];
+
+      if (task === 'classification') {
+        if (key === 'clusters') {
+          const centers = [
+            { x1: 2.8, x2: 7.0, x3: 2.8, cls: 0 },
+            { x1: 7.2, x2: 3.2, x3: 7.2, cls: 1 }
+          ];
+          centers.forEach(c => {
+            for (let i = 0; i < 48; i++) {
+              pts.push({
+                x1: clamp010(c.x1 + gauss() * 1.15),
+                x2: clamp010(c.x2 + gauss() * 1.15),
+                x3: clamp010(c.x3 + gauss() * 1.15),
+                cls: c.cls,
+                y: c.cls * 6 + 2
+              });
+            }
+          });
+        } else if (key === 'moons') {
+          for (let i = 0; i < 48; i++) {
+            const a = (i / 48) * Math.PI;
+            pts.push({
+              x1: clamp010(3.7 + Math.cos(a) * 2.5 + gauss() * 0.36),
+              x2: clamp010(4.5 + Math.sin(a) * 2.6 + gauss() * 0.36),
+              x3: clamp010(3.0 + gauss() * 0.8),
+              cls: 0,
+              y: 2
+            });
+            pts.push({
+              x1: clamp010(6.3 - Math.cos(a) * 2.5 + gauss() * 0.36),
+              x2: clamp010(5.5 - Math.sin(a) * 2.6 + gauss() * 0.36),
+              x3: clamp010(7.0 + gauss() * 0.8),
+              cls: 1,
+              y: 8
+            });
+          }
+        } else if (key === 'xor') {
+          const quads = [
+            { x1: 2.6, x2: 2.6, x3: 2.5, cls: 0 },
+            { x1: 7.4, x2: 7.4, x3: 2.5, cls: 0 },
+            { x1: 2.6, x2: 7.4, x3: 7.5, cls: 1 },
+            { x1: 7.4, x2: 2.6, x3: 7.5, cls: 1 }
+          ];
+          quads.forEach(q => {
+            for (let i = 0; i < 24; i++) {
+              pts.push({
+                x1: clamp010(q.x1 + gauss() * 0.85),
+                x2: clamp010(q.x2 + gauss() * 0.85),
+                x3: clamp010(q.x3 + gauss() * 0.85),
+                cls: q.cls,
+                y: q.cls * 6 + 2
+              });
+            }
+          });
+        } else if (key === 'greedy_trap') {
+          // Symmetric 2-step lookahead trap (2 classes):
+          // A depth-2 tree (X1 <= 5, then X2 <= 5 on both sides) separates Class A & B cleanly!
+          // However, at Depth 1, X1 <= 5 and X2 <= 5 give ~0 Gini gain, so greedy picks a decoy split
+          // (X1 <= 8.2) that peels off a narrow pure strip of Class B on the right edge.
+          const blocks = [
+            { x1: 2.5, x2: 2.5, x3: 2.5, cls: 0, n: 22 },
+            { x1: 7.1, x2: 7.5, x3: 7.5, cls: 0, n: 22 },
+            { x1: 2.5, x2: 7.5, x3: 7.5, cls: 1, n: 22 },
+            { x1: 7.1, x2: 2.5, x3: 2.5, cls: 1, n: 22 },
+            // Narrow edge strip of Class B that tempts greedy 1-step Gini reduction
+            { x1: 9.1, x2: 5.0, x3: 5.0, cls: 1, n: 12 }
+          ];
+          blocks.forEach(b => {
+            for (let i = 0; i < b.n; i++) {
+              pts.push({
+                x1: clamp010(b.x1 + gauss() * (b.x1 > 8.5 ? 0.25 : 0.62)),
+                x2: clamp010(b.x2 + gauss() * (b.x1 > 8.5 ? 1.8 : 0.62)),
+                x3: clamp010(b.x3 + gauss() * 0.62),
+                cls: b.cls,
+                y: b.cls * 6 + 2
+              });
+            }
+          });
+        } else {
+          // Linear separation bands (2 classes)
+          for (let i = 0; i < 96; i++) {
+            const x1 = clamp010(0.8 + rand() * 8.4);
+            const x2 = clamp010(0.8 + rand() * 8.4);
+            const x3 = clamp010(0.8 + rand() * 8.4);
+            const score = 0.55 * x1 + 0.45 * x2 + gauss() * 0.45;
+            const cls = score < 5.0 ? 0 : 1;
+            pts.push({ x1, x2, x3, cls, y: score });
+          }
+        }
+      } else {
+        // Regression datasets with y in [0.5, 9.5]
+        for (let i = 0; i < 96; i++) {
+          const x1 = clamp010(0.6 + rand() * 8.8);
+          const x2 = clamp010(0.6 + rand() * 8.8);
+          const x3 = clamp010(0.6 + rand() * 8.8);
+          let y = 5.0;
+
+          if (key === 'sine') {
+            y = 5.0 + 3.4 * Math.sin(x1 * 0.72) + 0.8 * Math.cos(x2 * 0.6) + gauss() * 0.4;
+          } else if (key === 'step') {
+            if (x1 < 3.6 && x2 < 5.0) y = 1.6;
+            else if (x1 < 3.6 && x2 >= 5.0) y = 4.4;
+            else if (x1 >= 3.6 && x2 < 5.4) y = 6.8;
+            else y = 9.1;
+            y += gauss() * 0.32;
+          } else if (key === 'saddle') {
+            y = 1.2 + 0.48 * x1 + 0.42 * x2 + gauss() * 0.35;
+          } else if (key === 'greedy_trap') {
+            if (x1 > 8.35) {
+              y = 9.4 + gauss() * 0.22;
+            } else if (x1 < 2.8 || x1 > 5.5) {
+              y = 2.2 + gauss() * 0.25;
+            } else {
+              y = 7.4 + gauss() * 0.25;
+            }
+          } else {
+            const d1 = Math.hypot(x1 - 3.0, x2 - 3.2);
+            const d2 = Math.hypot(x1 - 7.2, x2 - 7.0);
+            y = 1.5 + 7.5 * Math.exp(-d1 * d1 / 6.5) + 6.5 * Math.exp(-d2 * d2 / 6.5) + gauss() * 0.35;
+          }
+
+          y = Math.max(0.3, Math.min(9.7, Number(y.toFixed(2))));
+          const cls = y < 5.0 ? 0 : 1;
+          pts.push({ x1, x2, x3, cls, y });
+        }
+      }
+      return pts;
+    }
+
+    /**
+     * ============================================================================
+     * CART IMPURITY, SPLITTING & TREE DATA STRUCTURE
+     * ============================================================================
+     */
+    function computeNodeStats(indices) {
+      const n = indices.length;
+      const counts = [0, 0];
+      let sumY = 0;
+
+      for (let i = 0; i < n; i++) {
+        const p = state.points[indices[i]];
+        counts[p.cls]++;
+        sumY += p.y;
+      }
+
+      // 2-Class Classification metrics
+      let gini = 0;
+      let predClass = 0;
+      if (n > 0) {
+        let sumSq = 0;
+        for (let c = 0; c < 2; c++) {
+          const prob = counts[c] / n;
+          sumSq += prob * prob;
+          if (counts[c] > counts[predClass]) predClass = c;
+        }
+        gini = 1 - sumSq;
+      }
+
+      // Regression metrics
+      const mean = n > 0 ? sumY / n : 5.0;
+      let mse = 0;
+      if (n > 0) {
+        let sqErr = 0;
+        for (let i = 0; i < n; i++) {
+          const diff = state.points[indices[i]].y - mean;
+          sqErr += diff * diff;
+        }
+        mse = sqErr / n;
+      }
+
+      return { n, counts, gini, predClass, mean, mse };
+    }
+
+    function createLeafNode(depth, bounds) {
+      return {
+        id: state.nextNodeId++,
+        isLeaf: true,
+        depth,
+        feature: 'x1',
+        threshold: 5.0,
+        bounds,
+        indices: [],
+        stats: null,
+        left: null,
+        right: null
+      };
+    }
+
+    function cloneBounds(b) {
+      return {
+        x1: [b.x1[0], b.x1[1]],
+        x2: [b.x2[0], b.x2[1]],
+        x3: [b.x3[0], b.x3[1]]
+      };
+    }
+
+    function enumerateSplitCandidates(indices, bounds, forcedFeature = null) {
+      const n = indices.length;
+      if (n < 2) return [];
+
+      const parentStats = computeNodeStats(indices);
+      const parentImpurity = state.task === 'classification' ? parentStats.gini : parentStats.mse;
+      const features = forcedFeature ? [forcedFeature] : getAvailableFeatures();
+      const candidates = [];
+
+      for (const feat of features) {
+        const [bMin, bMax] = bounds[feat];
+        // Keep the actual neighboring observations for the midpoint highlight.
+        const representatives = new Map();
+        for (const idx of indices) {
+          const value = state.points[idx][feat];
+          if (!representatives.has(value)) representatives.set(value, idx);
+        }
+        const vals = [...representatives.keys()].sort((a, b) => a - b);
+
+        for (let i = 0; i < vals.length - 1; i++) {
+          // One exact midpoint per distinct partition. Never round before scoring:
+          // e.g. the valid threshold between 2.00 and 2.01 is 2.005.
+          const thr = vals[i] + (vals[i + 1] - vals[i]) / 2;
+          if (!(thr > bMin && thr < bMax)) continue;
+
+          const leftIdx = [];
+          const rightIdx = [];
+          for (let j = 0; j < n; j++) {
+            const idx = indices[j];
+            if (state.points[idx][feat] <= thr) leftIdx.push(idx);
+            else rightIdx.push(idx);
+          }
+
+          if (leftIdx.length === 0 || rightIdx.length === 0) continue;
+
+          const lStats = computeNodeStats(leftIdx);
+          const rStats = computeNodeStats(rightIdx);
+          const lImp = state.task === 'classification' ? lStats.gini : lStats.mse;
+          const rImp = state.task === 'classification' ? rStats.gini : rStats.mse;
+
+          const weightedChildImpurity = (leftIdx.length / n) * lImp + (rightIdx.length / n) * rImp;
+          candidates.push({
+            feature: feat, threshold: thr,
+            lowerValue: vals[i], upperValue: vals[i + 1],
+            lowerIndex: representatives.get(vals[i]),
+            upperIndex: representatives.get(vals[i + 1]),
+            gain: parentImpurity - weightedChildImpurity,
+            weightedChildImpurity,
+            leftCount: leftIdx.length, rightCount: rightIdx.length,
+            leftStats: lStats, rightStats: rStats
+          });
+        }
+      }
+      return candidates;
+    }
+
+    function isBetterSplit(candidate, best) {
+      // Keep the first candidate on numerical ties: feature order, then threshold.
+      return !best || candidate.weightedChildImpurity < best.weightedChildImpurity - 1e-12;
+    }
+
+    function findBestSplit(indices, bounds, forcedFeature = null) {
+      return enumerateSplitCandidates(indices, bounds, forcedFeature).reduce(
+        (best, candidate) => isBetterSplit(candidate, best) ? candidate : best, null
+      );
+    }
+
+    function formatThreshold(value) {
+      return Number(value.toFixed(5)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 5 });
+    }
+
+    function getAvailableFeatures() {
+      if (state.task === 'regression') {
+        return state.dim === '2d' ? ['x1'] : ['x1', 'x2'];
+      }
+      return state.dim === '3d' ? ['x1', 'x2', 'x3'] : ['x1', 'x2'];
+    }
+
+    function splitLeafNode(nodeId) {
+      cancelSplitSearch(false);
+      const node = findNodeById(state.root, nodeId);
+      if (!node || !node.isLeaf) return;
+
+      const best = findBestSplit(node.indices, node.bounds);
+      if (!best) {
+        showEmptySplitSearch(node);
+        return;
+      }
+      node.isLeaf = false;
+      node.feature = best.feature;
+      node.threshold = best.threshold;
+      node.left = createLeafNode(node.depth + 1, cloneBounds(node.bounds));
+      node.right = createLeafNode(node.depth + 1, cloneBounds(node.bounds));
+
+      recomputeTree();
+      renderAll();
+    }
+
+    function pruneNodeToLeaf(nodeId) {
+      cancelSplitSearch(false);
+      const node = findNodeById(state.root, nodeId);
+      if (!node || node.isLeaf) return;
+      node.isLeaf = true;
+      node.left = null;
+      node.right = null;
+      recomputeTree();
+      renderAll();
+    }
+
+    function snapNodeToOptimal(nodeId) {
+      cancelSplitSearch(false);
+      const node = findNodeById(state.root, nodeId);
+      if (!node || node.isLeaf) return;
+      const candidates = enumerateSplitCandidates(node.indices, node.bounds);
+      if (!candidates.length) {
+        showEmptySplitSearch(node);
+        return;
+      }
+
+      // Preview candidates independently. Mutating the real tree here would
+      // repeatedly change descendants' bounds and their manually chosen splits.
+      state.splitSearch = {
+        status: 'running', nodeId,
+        bounds: cloneBounds(node.bounds), indices: [...node.indices],
+        features: [...getAvailableFeatures()], candidates,
+        index: -1, current: null, best: null,
+        parentImpurity: state.task === 'classification' ? node.stats.gini : node.stats.mse,
+        nextAt: 0
+      };
+      state.hoveredNodeId = null;
+      state.hoverPoint = null;
+      state.queryPathIds.clear();
+      renderAll();
+      document.getElementById('searchAnnouncement').textContent = `Searching ${candidates.length} midpoint splits across ${getAvailableFeatures().map(formatFeatureLabel).join(', ')}.`;
+      // In the stacked layout the graph is below the tree. Bring it into view.
+      if (window.innerWidth <= 1024) {
+        spaceCanvas.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      }
+      state.searchFrameId = requestAnimationFrame(advanceSplitSearch);
+    }
+
+    function isSplitSearchActive() {
+      return state.splitSearch && state.splitSearch.status === 'running';
+    }
+
+    function visitSplitCandidate(search, index) {
+      search.index = index;
+      search.current = search.candidates[index];
+      if (isBetterSplit(search.current, search.best)) search.best = search.current;
+    }
+
+    function advanceSplitSearch(now) {
+      state.searchFrameId = null;
+      const search = state.splitSearch;
+      if (!search || search.status !== 'running') return;
+      if (now >= search.nextAt) {
+        if (search.index + 1 >= search.candidates.length) {
+          finishSplitSearch();
+          return;
+        }
+        const previousFeature = search.current && search.current.feature;
+        visitSplitCandidate(search, search.index + 1);
+        const newFeature = previousFeature !== search.current.feature;
+        // At most one candidate per painted frame, even after a slow frame or
+        // a background tab. Only midpoints between adjacent distinct values are shown.
+        const featurePause = newFeature ? 220 : 0;
+        const finalPause = search.index === search.candidates.length - 1 ? 320 : 0;
+        // Brief fixed holds make individual midpoint jumps visible. The split
+        // is never tweened or evaluated between two candidate thresholds.
+        search.nextAt = now + Math.max(32, featurePause, finalPause);
+        if (newFeature) {
+          document.getElementById('searchAnnouncement').textContent = `Scanning ${formatFeatureLabel(search.current.feature)}.`;
+        }
+        updateSearchNodePreview();
+        renderSpace();
+      }
+      state.searchFrameId = requestAnimationFrame(advanceSplitSearch);
+    }
+
+    function finishSplitSearch() {
+      const search = state.splitSearch;
+      if (!isSplitSearchActive()) return;
+      if (state.searchFrameId !== null) cancelAnimationFrame(state.searchFrameId);
+      state.searchFrameId = null;
+      // Commit the best midpoint after the candidate sweep.
+      for (let i = search.index + 1; i < search.candidates.length; i++) visitSplitCandidate(search, i);
+      const node = findNodeById(state.root, search.nodeId);
+      if (!node || node.isLeaf || !search.best) {
+        cancelSplitSearch();
+        return;
+      }
+      node.feature = search.best.feature;
+      node.threshold = search.best.threshold;
+      search.status = 'complete';
+      search.current = search.best;
+      recomputeTree();
+      renderAll();
+      document.getElementById('searchAnnouncement').textContent = `Best split: ${formatFeatureLabel(node.feature)} at ${formatThreshold(node.threshold)}. All ${search.candidates.length} candidates checked.`;
+    }
+
+    function cancelSplitSearch(redraw = true) {
+      if (state.searchFrameId !== null) cancelAnimationFrame(state.searchFrameId);
+      state.searchFrameId = null;
+      if (!state.splitSearch) return;
+      state.splitSearch = null;
+      updateSearchNodePreview();
+      document.getElementById('searchAnnouncement').textContent = '';
+      if (redraw && state.root) renderAll();
+    }
+
+    function showEmptySplitSearch(node) {
+      state.splitSearch = { status: 'empty', nodeId: node.id, features: getAvailableFeatures(), candidates: [] };
+      renderSpace();
+      document.getElementById('searchAnnouncement').textContent = 'No valid split: this node has fewer than two samples or all available features are constant.';
+    }
+
+    function updateSearchNodePreview() {
+      const search = state.splitSearch;
+      const active = Boolean(isSplitSearchActive());
+      document.querySelectorAll('.node-card').forEach(card => {
+        const node = findNodeById(state.root, Number(card.dataset.nodeId));
+        if (!node) return;
+        const selected = search && node.id === search.nodeId;
+        const preview = active && selected && search.current ? search.current : node;
+        card.classList.toggle('is-searching', active && selected);
+        card.classList.toggle('is-search-muted', active && !selected);
+        card.classList.toggle('is-optimal', Boolean(selected && search.status === 'complete'));
+        card.querySelectorAll('button, input').forEach(control => { control.disabled = active; });
+        if (node.isLeaf) return;
+        card.querySelectorAll('.feat-pill').forEach(btn => btn.classList.toggle('active', btn.dataset.feat === preview.feature));
+        card.querySelector('[data-role="readout"]').textContent = `${active && selected ? 'Try ' : ''}${formatFeatureLabel(preview.feature)} ≤ ${formatThreshold(preview.threshold)}`;
+        const slider = card.querySelector('.node-slider');
+        slider.min = node.bounds[preview.feature][0];
+        slider.max = node.bounds[preview.feature][1];
+        slider.value = preview.threshold;
+        card.querySelector('[data-action="optimal"]').textContent = active && selected ? 'Scanning…' : '⚡ Optimal';
+      });
+    }
+
+    function changeNodeFeature(nodeId, newFeature) {
+      cancelSplitSearch(false);
+      const node = findNodeById(state.root, nodeId);
+      if (!node || node.isLeaf || node.feature === newFeature) return;
+      node.feature = newFeature;
+      const best = findBestSplit(node.indices, node.bounds, newFeature);
+      node.threshold = best
+        ? best.threshold
+        : (node.bounds[newFeature][0] + node.bounds[newFeature][1]) / 2;
+      recomputeTree();
+      renderAll();
+    }
+
+    function updateNodeThreshold(nodeId, newThr) {
+      cancelSplitSearch(false);
+      const node = findNodeById(state.root, nodeId);
+      if (!node || node.isLeaf) return;
+      const [bMin, bMax] = node.bounds[node.feature];
+      const margin = Math.min(1e-6, (bMax - bMin) / 4);
+      node.threshold = Math.max(bMin + margin, Math.min(bMax - margin, Number(newThr)));
+      recomputeTree();
+      // Fast live update without destroying the active slider DOM element
+      updateTreeStatsInPlace();
+      renderSpace();
+      updateGlobalStats();
+    }
+
+    function recomputeTree() {
+      if (!state.root) return;
+      const allIndices = state.points.map((_, idx) => idx);
+      const rootBounds = { x1: [0, 10], x2: [0, 10], x3: [0, 10] };
+
+      function propagate(node, indices, bounds, depth) {
+        node.depth = depth;
+        node.bounds = bounds;
+        node.indices = indices;
+        node.stats = computeNodeStats(indices);
+
+        if (node.isLeaf) return;
+
+        // Gracefully adapt split features if mode changed (e.g., 3D -> 2D or Target Axis mode)
+        const allowedFeats = getAvailableFeatures();
+        if (!allowedFeats.includes(node.feature)) {
+          node.feature = allowedFeats[0];
+        }
+
+        const [bMin, bMax] = bounds[node.feature];
+        if (!Number.isFinite(node.threshold) || node.threshold <= bMin || node.threshold >= bMax) {
+          node.threshold = (bMin + bMax) / 2;
+        }
+
+        const leftIdx = [];
+        const rightIdx = [];
+        for (let i = 0; i < indices.length; i++) {
+          const idx = indices[i];
+          if (state.points[idx][node.feature] <= node.threshold) leftIdx.push(idx);
+          else rightIdx.push(idx);
+        }
+
+        const leftBounds = cloneBounds(bounds);
+        leftBounds[node.feature][1] = node.threshold;
+
+        const rightBounds = cloneBounds(bounds);
+        rightBounds[node.feature][0] = node.threshold;
+
+        propagate(node.left, leftIdx, leftBounds, depth + 1);
+        propagate(node.right, rightIdx, rightBounds, depth + 1);
+      }
+
+      propagate(state.root, allIndices, rootBounds, 0);
+    }
+
+    function findNodeById(node, id) {
+      if (!node) return null;
+      if (node.id === id) return node;
+      return findNodeById(node.left, id) || findNodeById(node.right, id);
+    }
+
+    function getLeaves(node, out = []) {
+      if (!node) return out;
+      if (node.isLeaf) {
+        out.push(node);
+      } else {
+        getLeaves(node.left, out);
+        getLeaves(node.right, out);
+      }
+      return out;
+    }
+
+    function routeSample(pt) {
+      const path = [];
+      let curr = state.root;
+      while (curr) {
+        path.push(curr);
+        if (curr.isLeaf) break;
+        curr = pt[curr.feature] <= curr.threshold ? curr.left : curr.right;
+      }
+      return path;
+    }
+
+    function buildStarterTree() {
+      cancelSplitSearch(false);
+      state.nextNodeId = 1;
+      state.root = createLeafNode(0, { x1: [0, 10], x2: [0, 10], x3: [0, 10] });
+      recomputeTree();
+      // Perform 1 clean root split so students immediately see a split in action
+      splitLeafNode(state.root.id);
+    }
+
+    function autoGrowTree(maxDepth = 3) {
+      cancelSplitSearch(false);
+      state.nextNodeId = 1;
+      state.root = createLeafNode(0, { x1: [0, 10], x2: [0, 10], x3: [0, 10] });
+      recomputeTree();
+
+      function expand(node) {
+        if (!node || node.depth >= maxDepth || node.indices.length < 4) return;
+        const impurity = state.task === 'classification' ? node.stats.gini : node.stats.mse;
+        if (impurity < 0.015) return;
+
+        const best = findBestSplit(node.indices, node.bounds);
+        if (!best || best.gain <= 1e-4) return;
+
+        node.isLeaf = false;
+        node.feature = best.feature;
+        node.threshold = best.threshold;
+        node.left = createLeafNode(node.depth + 1, cloneBounds(node.bounds));
+        node.right = createLeafNode(node.depth + 1, cloneBounds(node.bounds));
+        recomputeTree();
+
+        expand(node.left);
+        expand(node.right);
+      }
+
+      expand(state.root);
+      renderAll();
+      centerTreeViewport();
+    }
+
+    /**
+     * ============================================================================
+     * TREE LAYOUT & INTERACTIVE DOM RENDERING
+     * ============================================================================
+     */
+    const NODE_W = 216;
+    const NODE_H_INTERNAL = 136;
+    const NODE_H_LEAF = 114;
+    const LEVEL_GAP_Y = 176;
+    const LEAF_GAP_X = 28;
+    const TREE_MIN_SCALE = 0.01;
+    const TREE_MAX_SCALE = 1.65;
+    const TREE_FIT_PADDING = 24;
+
+    function computeTreeLayout(root) {
+      let leafCursor = 0;
+
+      function assignX(node) {
+        if (node.isLeaf) {
+          node.lx = leafCursor * (NODE_W + LEAF_GAP_X);
+          leafCursor++;
+        } else {
+          assignX(node.left);
+          assignX(node.right);
+          node.lx = (node.left.lx + node.right.lx) / 2;
+        }
+        node.ly = node.depth * LEVEL_GAP_Y;
+      }
+
+      assignX(root);
+      const totalWidth = Math.max(NODE_W, leafCursor * (NODE_W + LEAF_GAP_X) - LEAF_GAP_X);
+      return { totalWidth };
+    }
+
+    function formatFeatureLabel(feat) {
+      if (feat === 'x1') return 'X₁';
+      if (feat === 'x2') return 'X₂';
+      return 'X₃';
+    }
+
+    function renderTreeDOM() {
+      const nodesLayer = document.getElementById('treeNodesLayer');
+      const svg = document.getElementById('treeSvg');
+      const { totalWidth } = computeTreeLayout(state.root);
+
+      nodesLayer.innerHTML = '';
+      svg.innerHTML = '';
+      svg.setAttribute('width', totalWidth + 200);
+      svg.setAttribute('height', 1600);
+
+      // 1. Render Edges & True/False Branch Labels
+      function drawEdges(node) {
+        if (!node || node.isLeaf) return;
+        const parentH = NODE_H_INTERNAL;
+        const x1 = node.lx + NODE_W / 2;
+        const y1 = node.ly + parentH;
+
+        [
+          { child: node.left, label: '≤ Yes', side: 'left' },
+          { child: node.right, label: '> No', side: 'right' }
+        ].forEach(({ child, label, side }) => {
+          const x2 = child.lx + NODE_W / 2;
+          const y2 = child.ly;
+          const midY = (y1 + y2) / 2;
+
+          const onPath = state.queryPathIds.has(node.id) && state.queryPathIds.has(child.id);
+          const stroke = onPath ? '#059669' : '#94a3b8';
+          const strokeWidth = onPath ? 3.2 : 2;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', stroke);
+          path.setAttribute('stroke-width', strokeWidth);
+          svg.appendChild(path);
+
+          // Branch label pill
+          const lx = (x1 + x2) / 2 + (side === 'left' ? -22 : 22);
+          const ly = midY;
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', lx);
+          text.setAttribute('y', ly + 4);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('font-family', 'ui-monospace, monospace');
+          text.setAttribute('font-size', '11');
+          text.setAttribute('font-weight', '800');
+          text.setAttribute('fill', onPath ? '#059669' : '#475569');
+          text.textContent = label;
+          svg.appendChild(text);
+
+          drawEdges(child);
+        });
+      }
+      drawEdges(state.root);
+
+      // 2. Render Interactive Node Cards
+      function renderNodeCard(node) {
+        const card = document.createElement('div');
+        card.className = 'node-card';
+        card.dataset.nodeId = node.id;
+        card.style.width = `${NODE_W}px`;
+        card.style.left = `${node.lx}px`;
+        card.style.top = `${node.ly}px`;
+
+        if (state.hoveredNodeId === node.id) card.classList.add('is-hovered');
+        if (state.queryPathIds.has(node.id)) card.classList.add('on-query-path');
+
+        card.addEventListener('mouseenter', () => {
+          if (isSplitSearchActive()) return;
+          state.hoveredNodeId = node.id;
+          card.classList.add('is-hovered');
+          renderSpace();
+        });
+        card.addEventListener('mouseleave', () => {
+          if (state.hoveredNodeId === node.id) state.hoveredNodeId = null;
+          card.classList.remove('is-hovered');
+          renderSpace();
+        });
+
+        const s = node.stats;
+        const impLabel = state.task === 'classification'
+          ? `Gini ${s.gini.toFixed(2)}`
+          : `MSE ${s.mse.toFixed(2)}`;
+
+        if (!node.isLeaf) {
+          // INTERNAL SPLIT NODE
+          const [bMin, bMax] = node.bounds[node.feature];
+          const sliderMin = bMin;
+          const sliderMax = bMax;
+          const feats = getAvailableFeatures();
+
+          const featButtonsHtml = feats.map(f =>
+            `<button class="feat-pill ${node.feature === f ? 'active' : ''}" data-feat="${f}">${formatFeatureLabel(f)}</button>`
+          ).join('');
+
+          card.innerHTML = `
+            <div class="node-top">
+              <div class="feat-pills">${featButtonsHtml}</div>
+              <span class="node-meta" data-role="meta">n=${s.n} &bull; ${impLabel}</span>
+            </div>
+            <div class="split-readout" data-role="readout">${formatFeatureLabel(node.feature)} &le; ${formatThreshold(node.threshold)}</div>
+            <input type="range" class="node-slider" min="${sliderMin}" max="${sliderMax}" step="any" value="${node.threshold}" aria-label="Split threshold for node ${node.id}" />
+            <div class="node-actions">
+              <button class="mini-btn opt" data-action="optimal" title="Quickly compare midpoints between neighboring values across all available features">&#9889; Optimal</button>
+              <button class="mini-btn prune" data-action="prune" title="Collapse subtree back into a leaf">&#10005; Prune</button>
+            </div>
+          `;
+
+          // Wire feature selector buttons
+          card.querySelectorAll('.feat-pill').forEach(btn => {
+            btn.addEventListener('click', e => {
+              e.stopPropagation();
+              changeNodeFeature(node.id, btn.dataset.feat);
+            });
+          });
+
+          // Wire live threshold slider
+          const slider = card.querySelector('.node-slider');
+          slider.addEventListener('mousedown', e => e.stopPropagation());
+          slider.addEventListener('touchstart', e => e.stopPropagation());
+          slider.addEventListener('input', e => {
+            updateNodeThreshold(node.id, parseFloat(e.target.value));
+          });
+
+          // Wire Optimal & Prune buttons
+          card.querySelector('[data-action="optimal"]').addEventListener('click', e => {
+            e.stopPropagation();
+            snapNodeToOptimal(node.id);
+          });
+          card.querySelector('[data-action="prune"]').addEventListener('click', e => {
+            e.stopPropagation();
+            pruneNodeToLeaf(node.id);
+          });
+
+          nodesLayer.appendChild(card);
+          renderNodeCard(node.left);
+          renderNodeCard(node.right);
+        } else {
+          // LEAF PREDICTION NODE
+          let visualHtml = '';
+          if (state.task === 'classification') {
+            const cInfo = CLASS_INFO[s.predClass];
+            const total = Math.max(1, s.n);
+            const w0 = (s.counts[0] / total) * 100;
+            const w1 = (s.counts[1] / total) * 100;
+
+            visualHtml = `
+              <div class="leaf-pred-pill" data-role="leafPred" style="background:${cInfo.badgeBg}; color:${cInfo.badgeText};">
+                Predict: ${cInfo.name} [${s.counts.join(' / ')}]
+              </div>
+              <div class="dist-bar" data-role="distBar" title="Class distribution [A / B]">
+                <div style="width:${w0}%; background:${CLASS_INFO[0].hex};"></div>
+                <div style="width:${w1}%; background:${CLASS_INFO[1].hex};"></div>
+              </div>
+            `;
+          } else {
+            visualHtml = `
+              <div class="leaf-pred-pill" data-role="leafPred" style="background:#eff6ff; color:#1e3a8a; border:1px solid #93c5fd;">
+                Predict &ycirc; = ${s.mean.toFixed(2)}
+              </div>
+              <div class="dist-bar" data-role="distBar">
+                <div style="width:${Math.min(100, s.mean * 10)}%; background:#2563eb;"></div>
+              </div>
+            `;
+          }
+
+          card.innerHTML = `
+            <div class="node-top">
+              <span class="node-tag">LEAF</span>
+              <span class="node-meta" data-role="meta">n=${s.n} &bull; ${impLabel}</span>
+            </div>
+            ${visualHtml}
+            <div class="node-actions">
+              <button class="mini-btn split" data-action="split">+ Split Node</button>
+            </div>
+          `;
+
+          card.querySelector('[data-action="split"]').addEventListener('click', e => {
+            e.stopPropagation();
+            splitLeafNode(node.id);
+          });
+
+          nodesLayer.appendChild(card);
+        }
+      }
+
+      renderNodeCard(state.root);
+    }
+
+    // Fast in-place text update during continuous slider dragging
+    function updateTreeStatsInPlace() {
+      document.querySelectorAll('.node-card').forEach(card => {
+        const id = Number(card.dataset.nodeId);
+        const node = findNodeById(state.root, id);
+        if (!node) return;
+        const s = node.stats;
+        const impLabel = state.task === 'classification'
+          ? `Gini ${s.gini.toFixed(2)}`
+          : `MSE ${s.mse.toFixed(2)}`;
+
+        const metaEl = card.querySelector('[data-role="meta"]');
+        if (metaEl) metaEl.innerHTML = `n=${s.n} &bull; ${impLabel}`;
+
+        if (!node.isLeaf) {
+          const ro = card.querySelector('[data-role="readout"]');
+          if (ro) ro.innerHTML = `${formatFeatureLabel(node.feature)} &le; ${formatThreshold(node.threshold)}`;
+        } else {
+          const predEl = card.querySelector('[data-role="leafPred"]');
+          const barEl = card.querySelector('[data-role="distBar"]');
+          if (state.task === 'classification' && predEl && barEl) {
+            const cInfo = CLASS_INFO[s.predClass];
+            const total = Math.max(1, s.n);
+            predEl.style.background = cInfo.badgeBg;
+            predEl.style.color = cInfo.badgeText;
+            predEl.textContent = `Predict: ${cInfo.name} [${s.counts.join(' / ')}]`;
+            barEl.innerHTML = `
+              <div style="width:${(s.counts[0] / total) * 100}%; background:${CLASS_INFO[0].hex};"></div>
+              <div style="width:${(s.counts[1] / total) * 100}%; background:${CLASS_INFO[1].hex};"></div>
+            `;
+          } else if (predEl && barEl) {
+            predEl.style.background = '#eff6ff';
+            predEl.style.border = '1px solid #93c5fd';
+            predEl.textContent = `Predict ŷ = ${s.mean.toFixed(2)}`;
+            barEl.innerHTML = `<div style="width:${Math.min(100, s.mean * 10)}%; background:#2563eb;"></div>`;
+          }
+        }
+      });
+    }
+
+    function applyTreeTransform() {
+      const layer = document.getElementById('treeTransformLayer');
+      layer.style.transform = `translate(${state.treePanX}px, ${state.treePanY}px) scale(${state.treeScale})`;
+      const percent = state.treeScale * 100;
+      document.getElementById('zoomLabel').textContent = `${percent < 10 ? Number(percent.toFixed(1)) : Math.round(percent)}%`;
+    }
+
+    function getTreeContentBounds() {
+      if (!state.root) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      // Measure cards in unscaled tree coordinates. The SVG's empty margin and
+      // fixed canvas height are not part of the visible tree's bounds.
+      document.querySelectorAll('.node-card').forEach(card => {
+        const node = findNodeById(state.root, Number(card.dataset.nodeId));
+        if (!node) return;
+        const x = Number.isFinite(card.offsetLeft) ? card.offsetLeft : node.lx;
+        const y = Number.isFinite(card.offsetTop) ? card.offsetTop : node.ly;
+        const width = card.offsetWidth || NODE_W;
+        const height = card.offsetHeight || (node.isLeaf ? NODE_H_LEAF : NODE_H_INTERNAL);
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + width);
+        maxY = Math.max(maxY, y + height);
+      });
+      if (!Number.isFinite(minX)) return null;
+      return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+    }
+
+    function centerTreeViewport() {
+      const vp = document.getElementById('treeViewport');
+      state.treeFitToView = true;
+      state.isDraggingTree = false;
+      const width = vp.clientWidth;
+      const height = vp.clientHeight;
+      const bounds = getTreeContentBounds();
+      // A hidden pane is fitted when its ResizeObserver reports a real size.
+      if (!bounds || width <= 0 || height <= 0) return;
+      const padding = Math.min(TREE_FIT_PADDING, width / 4, height / 4);
+      const fit = Math.min(
+        1,
+        (width - 2 * padding) / Math.max(1, bounds.width),
+        (height - 2 * padding) / Math.max(1, bounds.height)
+      );
+      state.treeScale = Math.max(TREE_MIN_SCALE, Math.min(TREE_MAX_SCALE, fit));
+      state.treePanX = width / 2 - (bounds.minX + bounds.maxX) / 2 * state.treeScale;
+      state.treePanY = height / 2 - (bounds.minY + bounds.maxY) / 2 * state.treeScale;
+      applyTreeTransform();
+    }
+
+    function setTreeZoom(nextScale, anchorX, anchorY) {
+      if (!Number.isFinite(nextScale)) return;
+      const vp = document.getElementById('treeViewport');
+      const x = Number.isFinite(anchorX) ? anchorX : vp.clientWidth / 2;
+      const y = Number.isFinite(anchorY) ? anchorY : vp.clientHeight / 2;
+      const scale = Math.max(TREE_MIN_SCALE, Math.min(TREE_MAX_SCALE, nextScale));
+      const ratio = scale / state.treeScale;
+      // Keep the same tree coordinate under the pointer or viewport center.
+      state.treePanX = x - (x - state.treePanX) * ratio;
+      state.treePanY = y - (y - state.treePanY) * ratio;
+      state.treeScale = scale;
+      state.treeFitToView = false;
+      applyTreeTransform();
+    }
+
+    function handleTreeViewportResize() {
+      if (state.root && state.treeFitToView) centerTreeViewport();
+    }
+
+    /**
+     * ============================================================================
+     * 2D & 3D FEATURE SPACE CANVAS ENGINE (HIDPI)
+     * ============================================================================
+     */
+    const spaceCanvas = document.getElementById('spaceCanvas');
+    const ctx = spaceCanvas.getContext('2d');
+
+    function resizeSpaceCanvas() {
+      const rect = spaceCanvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      spaceCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      spaceCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderSpace();
+    }
+
+    function get2DPlotBox(w, h) {
+      const padL = 48, padR = 24, padT = 24, padB = 44;
+      const size = Math.max(120, Math.min(w - padL - padR, h - padT - padB));
+      const x0 = padL + (w - padL - padR - size) / 2;
+      const y0 = padT + (h - padT - padB - size) / 2;
+      return { x0, y0, size };
+    }
+
+    function to2DPx(x1, x2, box) {
+      return {
+        px: box.x0 + (x1 / 10) * box.size,
+        py: box.y0 + ((10 - x2) / 10) * box.size
+      };
+    }
+
+    function from2DPx(px, py, box) {
+      return {
+        x1: ((px - box.x0) / box.size) * 10,
+        x2: 10 - ((py - box.y0) / box.size) * 10
+      };
+    }
+
+    function render2DSpace(w, h) {
+      if (state.task === 'regression') {
+        render2DRegressionTarget(w, h);
+        return;
+      }
+
+      const box = get2DPlotBox(w, h);
+      const leaves = getLeaves(state.root);
+
+      // 1. Leaf Hyper-Rectangle Region Fills
+      leaves.forEach(leaf => {
+        const pTL = to2DPx(leaf.bounds.x1[0], leaf.bounds.x2[1], box);
+        const pBR = to2DPx(leaf.bounds.x1[1], leaf.bounds.x2[0], box);
+        const rw = pBR.px - pTL.px;
+        const rh = pBR.py - pTL.py;
+
+        ctx.fillStyle = CLASS_INFO[leaf.stats.predClass].fill2D;
+        ctx.fillRect(pTL.px, pTL.py, rw, rh);
+
+        // Subtle region prediction watermark if large enough
+        if (rw > 56 && rh > 34) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.font = '700 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          const lbl = `Class ${CLASS_INFO[leaf.stats.predClass].short}`;
+          ctx.fillText(lbl, pTL.px + rw / 2, pTL.py + rh / 2 + 4);
+          ctx.textAlign = 'start';
+        }
+      });
+
+      // 2. Subtle Coordinate Grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1;
+      for (let g = 2; g <= 8; g += 2) {
+        const gx = box.x0 + (g / 10) * box.size;
+        const gy = box.y0 + ((10 - g) / 10) * box.size;
+        ctx.beginPath(); ctx.moveTo(gx, box.y0); ctx.lineTo(gx, box.y0 + box.size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(box.x0, gy); ctx.lineTo(box.x0 + box.size, gy); ctx.stroke();
+      }
+
+      // 3. Orthogonal Split Lines
+      function drawSplitLines(node) {
+        if (!node || node.isLeaf) return;
+        const isHov = state.hoveredNodeId === node.id;
+        ctx.strokeStyle = isHov ? '#d97706' : '#1e293b';
+        ctx.lineWidth = isHov ? 3.5 : (node.depth === 0 ? 2.4 : 1.7);
+        ctx.setLineDash(node.depth === 0 ? [] : [5, 4]);
+
+        ctx.beginPath();
+        if (node.feature === 'x1') {
+          const p1 = to2DPx(node.threshold, node.bounds.x2[0], box);
+          const p2 = to2DPx(node.threshold, node.bounds.x2[1], box);
+          ctx.moveTo(p1.px, p1.py);
+          ctx.lineTo(p2.px, p2.py);
+        } else {
+          const p1 = to2DPx(node.bounds.x1[0], node.threshold, box);
+          const p2 = to2DPx(node.bounds.x1[1], node.threshold, box);
+          ctx.moveTo(p1.px, p1.py);
+          ctx.lineTo(p2.px, p2.py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawSplitLines(node.left);
+        drawSplitLines(node.right);
+      }
+      drawSplitLines(state.root);
+
+      // 4. Hovered Tree Node Bounding Box Highlight
+      if (state.hoveredNodeId) {
+        const hNode = findNodeById(state.root, state.hoveredNodeId);
+        if (hNode) {
+          const pTL = to2DPx(hNode.bounds.x1[0], hNode.bounds.x2[1], box);
+          const pBR = to2DPx(hNode.bounds.x1[1], hNode.bounds.x2[0], box);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 3.5;
+          ctx.strokeRect(pTL.px, pTL.py, pBR.px - pTL.px, pBR.py - pTL.py);
+          ctx.fillStyle = 'rgba(217, 119, 6, 0.12)';
+          ctx.fillRect(pTL.px, pTL.py, pBR.px - pTL.px, pBR.py - pTL.py);
+        }
+      }
+
+      // 5. Outer Frame & Axis Ticks
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(box.x0, box.y0, box.size, box.size);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 11px ui-monospace, monospace';
+      for (let t = 0; t <= 10; t += 2) {
+        const px = box.x0 + (t / 10) * box.size;
+        const py = box.y0 + ((10 - t) / 10) * box.size;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(t), px, box.y0 + box.size + 16);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(t), box.x0 - 8, py + 4);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = '800 12px -apple-system, sans-serif';
+      ctx.fillText('Feature X₁', box.x0 + box.size / 2, box.y0 + box.size + 33);
+
+      ctx.save();
+      ctx.translate(box.x0 - 32, box.y0 + box.size / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('Feature X₂', 0, 0);
+      ctx.restore();
+      ctx.textAlign = 'start';
+
+      // 6. Training Data Points
+      state.points.forEach(p => {
+        const { px, py } = to2DPx(p.x1, p.x2, box);
+        ctx.beginPath();
+        ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = CLASS_INFO[p.cls].hex;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      });
+
+      // 7. Hover Crosshair
+      if (state.hoverPoint) {
+        const { px, py } = to2DPx(state.hoverPoint.x1, state.hoverPoint.x2, box);
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(px, box.y0); ctx.lineTo(px, box.y0 + box.size);
+        ctx.moveTo(box.x0, py); ctx.lineTo(box.x0 + box.size, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+    }
+
+    function render2DRegressionTarget(w, h) {
+      const box = get2DPlotBox(w, h);
+      const leaves = getLeaves(state.root);
+
+      // 1. Leaf Interval Background Bands along X1
+      leaves.forEach(leaf => {
+        const pL = to2DPx(leaf.bounds.x1[0], 10, box);
+        const pR = to2DPx(leaf.bounds.x1[1], 0, box);
+        const rw = pR.px - pL.px;
+        const isHov = state.hoveredNodeId === leaf.id;
+
+        ctx.fillStyle = isHov ? 'rgba(217, 119, 6, 0.14)' : 'rgba(37, 99, 235, 0.05)';
+        ctx.fillRect(pL.px, box.y0, rw, box.size);
+
+        if (rw > 48) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+          ctx.font = '700 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`ŷ=${leaf.stats.mean.toFixed(2)}`, pL.px + rw / 2, box.y0 + 18);
+          ctx.textAlign = 'start';
+        }
+      });
+
+      // 2. Subtle Coordinate Grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1;
+      for (let g = 2; g <= 8; g += 2) {
+        const gx = box.x0 + (g / 10) * box.size;
+        const gy = box.y0 + ((10 - g) / 10) * box.size;
+        ctx.beginPath(); ctx.moveTo(gx, box.y0); ctx.lineTo(gx, box.y0 + box.size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(box.x0, gy); ctx.lineTo(box.x0 + box.size, gy); ctx.stroke();
+      }
+
+      // 3. Vertical Split Lines along X1
+      function drawX1Splits(node) {
+        if (!node || node.isLeaf) return;
+        const isHov = state.hoveredNodeId === node.id;
+        ctx.strokeStyle = isHov ? '#d97706' : '#475569';
+        ctx.lineWidth = isHov ? 3.2 : 1.8;
+        ctx.setLineDash([5, 4]);
+        const px = box.x0 + (node.threshold / 10) * box.size;
+        ctx.beginPath();
+        ctx.moveTo(px, box.y0);
+        ctx.lineTo(px, box.y0 + box.size);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawX1Splits(node.left);
+        drawX1Splits(node.right);
+      }
+      drawX1Splits(state.root);
+
+      // 4. Hovered Tree Node Interval Highlight
+      if (state.hoveredNodeId) {
+        const hNode = findNodeById(state.root, state.hoveredNodeId);
+        if (hNode) {
+          const xL = box.x0 + (hNode.bounds.x1[0] / 10) * box.size;
+          const xR = box.x0 + (hNode.bounds.x1[1] / 10) * box.size;
+          ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+          ctx.fillRect(xL, box.y0, xR - xL, box.size);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(xL, box.y0, xR - xL, box.size);
+        }
+      }
+
+      // 5. Residual Error Lines (from each sample y_i to leaf prediction y_hat)
+      state.points.forEach(p => {
+        const path = routeSample(p);
+        const leaf = path[path.length - 1];
+        const ptPx = to2DPx(p.x1, p.y, box);
+        const predPx = to2DPx(p.x1, leaf.stats.mean, box);
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ptPx.px, ptPx.py);
+        ctx.lineTo(predPx.px, predPx.py);
+        ctx.stroke();
+      });
+
+      // 6. Piecewise-Constant Step Function Prediction Line (ŷ)
+      const sortedLeaves = [...leaves].sort((a, b) => a.bounds.x1[0] - b.bounds.x1[0]);
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      sortedLeaves.forEach((leaf, idx) => {
+        const p1 = to2DPx(leaf.bounds.x1[0], leaf.stats.mean, box);
+        const p2 = to2DPx(leaf.bounds.x1[1], leaf.stats.mean, box);
+        if (idx === 0) ctx.moveTo(p1.px, p1.py);
+        else ctx.lineTo(p1.px, p1.py);
+        ctx.lineTo(p2.px, p2.py);
+      });
+      ctx.stroke();
+
+      // 7. Outer Frame & Axis Labels (X1 vs Target y)
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(box.x0, box.y0, box.size, box.size);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 11px ui-monospace, monospace';
+      for (let t = 0; t <= 10; t += 2) {
+        const px = box.x0 + (t / 10) * box.size;
+        const py = box.y0 + ((10 - t) / 10) * box.size;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(t), px, box.y0 + box.size + 16);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(t), box.x0 - 8, py + 4);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = '800 12px -apple-system, sans-serif';
+      ctx.fillText('Predictor X₁', box.x0 + box.size / 2, box.y0 + box.size + 33);
+
+      ctx.save();
+      ctx.translate(box.x0 - 32, box.y0 + box.size / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('Target y', 0, 0);
+      ctx.restore();
+      ctx.textAlign = 'start';
+
+      // 8. Data Points (X1, y)
+      state.points.forEach(p => {
+        const { px, py } = to2DPx(p.x1, p.y, box);
+        ctx.beginPath();
+        ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      });
+
+      // 9. Hover Query Line & Predicted ŷ Dot
+      if (state.hoverPoint) {
+        const path = routeSample(state.hoverPoint);
+        const leaf = path[path.length - 1];
+        const qPx = to2DPx(state.hoverPoint.x1, leaf.stats.mean, box);
+
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(qPx.px, box.y0);
+        ctx.lineTo(qPx.px, box.y0 + box.size);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(qPx.px, qPx.py, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#059669';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 3D ORTHOGRAPHIC PROJECTION & CUTTING PLANES ENGINE
+     * ============================================================================
+     */
+    function project3D(x1, x2, x3, w, h) {
+      // Center [0, 10]^3 around origin [-1, 1]^3
+      const nx = (x1 - 5) / 5;
+      const ny = (x2 - 5) / 5;
+      const nz = (x3 - 5) / 5;
+
+      const cosY = Math.cos(state.camYaw);
+      const sinY = Math.sin(state.camYaw);
+      const rx = nx * cosY - ny * sinY;
+      const ry = nx * sinY + ny * cosY;
+
+      const cosP = Math.cos(state.camPitch);
+      const sinP = Math.sin(state.camPitch);
+      const screenY3D = nz * cosP - ry * sinP;
+      const depth = nz * sinP + ry * cosP;
+
+      const scale = Math.min(w, h) * 0.29 * state.camZoom;
+      return {
+        x: w / 2 + rx * scale,
+        y: h / 2 - screenY3D * scale - 10,
+        depth
+      };
+    }
+
+    function draw3DLine(pA, pB, w, h, stroke, lineWidth = 1.2, dash = []) {
+      const a = project3D(pA[0], pA[1], pA[2], w, h);
+      const b = project3D(pB[0], pB[1], pB[2], w, h);
+      ctx.save();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lineWidth;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw3DPoly(corners, w, h, fill, stroke, lineWidth = 1.5, dash = []) {
+      const proj = corners.map(c => project3D(c[0], c[1], c[2], w, h));
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(proj[0].x, proj[0].y);
+      for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].x, proj[i].y);
+      ctx.closePath();
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.setLineDash(dash);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function draw3DBox(bounds, w, h, fill, stroke, lineWidth = 1.5, dash = []) {
+      const [x0, x1] = bounds.x1;
+      const [y0, y1] = bounds.x2;
+      const [z0, z1] = bounds.x3;
+
+      const faces = [
+        [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]],
+        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+        [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
+        [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+        [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]
+      ];
+      faces.forEach(f => draw3DPoly(f, w, h, fill, stroke, lineWidth, dash));
+    }
+
+    function render3DSpace(w, h) {
+      if (state.task === 'regression') {
+        render3DRegressionTarget(w, h);
+        return;
+      }
+
+      // 1. Floor Grid & Outer Unit Cube Wireframe
+      for (let i = 2; i <= 8; i += 2) {
+        draw3DLine([i, 0, 0], [i, 10, 0], w, h, '#e2e8f0', 1);
+        draw3DLine([0, i, 0], [10, i, 0], w, h, '#e2e8f0', 1);
+      }
+      draw3DBox({ x1: [0, 10], x2: [0, 10], x3: [0, 10] }, w, h, null, '#cbd5e1', 1, [4, 4]);
+
+      // 2. Primary Axes
+      draw3DLine([0, 0, 0], [10.8, 0, 0], w, h, '#334155', 2);
+      draw3DLine([0, 0, 0], [0, 10.8, 0], w, h, '#334155', 2);
+      draw3DLine([0, 0, 0], [0, 0, 10.8], w, h, '#334155', 2);
+
+      const lbl1 = project3D(11.3, 0, 0, w, h);
+      const lbl2 = project3D(0, 11.3, 0, w, h);
+      const lbl3 = project3D(0, 0, 11.3, w, h);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 13px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('X₁', lbl1.x, lbl1.y + 4);
+      ctx.fillText('X₂', lbl2.x, lbl2.y + 4);
+      ctx.fillText('X₃', lbl3.x, lbl3.y - 2);
+      ctx.textAlign = 'start';
+
+      // 3. Highlight hovered node's 3D bounding box
+      if (state.hoveredNodeId) {
+        const hNode = findNodeById(state.root, state.hoveredNodeId);
+        if (hNode) {
+          const fill = CLASS_INFO[hNode.stats.predClass].fill3D;
+          draw3DBox(hNode.bounds, w, h, fill, '#d97706', 2.4);
+        }
+      }
+
+      // 4. Orthogonal Cutting Planes for Internal Splits
+      function drawCuttingPlanes(node) {
+        if (!node || node.isLeaf) return;
+        const b = node.bounds;
+        const t = node.threshold;
+        const isHov = state.hoveredNodeId === node.id;
+        const fill = isHov ? 'rgba(217, 119, 6, 0.24)' : 'rgba(37, 99, 235, 0.08)';
+        const stroke = isHov ? '#d97706' : '#3b82f6';
+        const lw = isHov ? 2.4 : 1.4;
+
+        let corners;
+        if (node.feature === 'x1') {
+          corners = [[t, b.x2[0], b.x3[0]], [t, b.x2[1], b.x3[0]], [t, b.x2[1], b.x3[1]], [t, b.x2[0], b.x3[1]]];
+        } else if (node.feature === 'x2') {
+          corners = [[b.x1[0], t, b.x3[0]], [b.x1[1], t, b.x3[0]], [b.x1[1], t, b.x3[1]], [b.x1[0], t, b.x3[1]]];
+        } else {
+          corners = [[b.x1[0], b.x2[0], t], [b.x1[1], b.x2[0], t], [b.x1[1], b.x2[1], t], [b.x1[0], b.x2[1], t]];
+        }
+        draw3DPoly(corners, w, h, fill, stroke, lw, node.depth > 0 ? [5, 4] : []);
+
+        drawCuttingPlanes(node.left);
+        drawCuttingPlanes(node.right);
+      }
+
+      drawCuttingPlanes(state.root);
+
+      // 5. 3D Data Points sorted back-to-front with drop-lines to X1-X2 floor
+      const pts3D = state.points.map(p => ({
+        p,
+        proj: project3D(p.x1, p.x2, p.x3, w, h),
+        floor: project3D(p.x1, p.x2, 0, w, h)
+      })).sort((a, b) => a.proj.depth - b.proj.depth);
+
+      pts3D.forEach(({ p, proj, floor }) => {
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.32)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(floor.x, floor.y);
+        ctx.lineTo(proj.x, proj.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = CLASS_INFO[p.cls].hex;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+    }
+
+    function render3DRegressionTarget(w, h) {
+      // 1. Floor Grid (X1, X2) & Bounding Box
+      for (let i = 2; i <= 8; i += 2) {
+        draw3DLine([i, 0, 0], [i, 10, 0], w, h, '#e2e8f0', 1);
+        draw3DLine([0, i, 0], [10, i, 0], w, h, '#e2e8f0', 1);
+      }
+      draw3DBox({ x1: [0, 10], x2: [0, 10], x3: [0, 10] }, w, h, null, '#cbd5e1', 1, [4, 4]);
+
+      // 2. Primary Axes (X1, X2 on base; vertical axis is Target y)
+      draw3DLine([0, 0, 0], [10.8, 0, 0], w, h, '#334155', 2);
+      draw3DLine([0, 0, 0], [0, 10.8, 0], w, h, '#334155', 2);
+      draw3DLine([0, 0, 0], [0, 0, 10.8], w, h, '#334155', 2);
+
+      const lbl1 = project3D(11.3, 0, 0, w, h);
+      const lbl2 = project3D(0, 11.3, 0, w, h);
+      const lblY = project3D(0, 0, 11.3, w, h);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 13px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('X₁', lbl1.x, lbl1.y + 4);
+      ctx.fillText('X₂', lbl2.x, lbl2.y + 4);
+      ctx.fillText('Target y', lblY.x, lblY.y - 4);
+      ctx.textAlign = 'start';
+
+      // 3. Floor Split Lines on (X1, X2, y=0)
+      function drawFloorSplits(node) {
+        if (!node || node.isLeaf) return;
+        const isHov = state.hoveredNodeId === node.id;
+        const stroke = isHov ? '#d97706' : '#64748b';
+        const lw = isHov ? 2.6 : 1.5;
+        if (node.feature === 'x1') {
+          draw3DLine([node.threshold, node.bounds.x2[0], 0], [node.threshold, node.bounds.x2[1], 0], w, h, stroke, lw, [4, 3]);
+        } else {
+          draw3DLine([node.bounds.x1[0], node.threshold, 0], [node.bounds.x1[1], node.threshold, 0], w, h, stroke, lw, [4, 3]);
+        }
+        drawFloorSplits(node.left);
+        drawFloorSplits(node.right);
+      }
+      drawFloorSplits(state.root);
+
+      // Helper to check if a leaf belongs to the currently hovered node (leaf or internal ancestor)
+      const hoveredNode = state.hoveredNodeId ? findNodeById(state.root, state.hoveredNodeId) : null;
+      const isLeafHighlighted = leaf => {
+        if (!hoveredNode) return false;
+        return (
+          leaf.bounds.x1[0] >= hoveredNode.bounds.x1[0] - 1e-4 &&
+          leaf.bounds.x1[1] <= hoveredNode.bounds.x1[1] + 1e-4 &&
+          leaf.bounds.x2[0] >= hoveredNode.bounds.x2[0] - 1e-4 &&
+          leaf.bounds.x2[1] <= hoveredNode.bounds.x2[1] + 1e-4
+        );
+      };
+
+      // Highlight the entire 3D vertical column (y in [0, 10]) for hovered leaves/subtrees
+      if (hoveredNode) {
+        const [hx0, hx1] = hoveredNode.bounds.x1;
+        const [hy0, hy1] = hoveredNode.bounds.x2;
+        draw3DBox(
+          { x1: [hx0, hx1], x2: [hy0, hy1], x3: [0, 10] },
+          w, h,
+          'rgba(217, 119, 6, 0.12)',
+          '#d97706',
+          2.2,
+          [4, 3]
+        );
+      }
+
+      // 4. Piecewise-Constant Step Patches at Height z = ŷ_leaf (sorted back-to-front)
+      const leaves = getLeaves(state.root).map(leaf => {
+        const cx = (leaf.bounds.x1[0] + leaf.bounds.x1[1]) / 2;
+        const cy = (leaf.bounds.x2[0] + leaf.bounds.x2[1]) / 2;
+        const proj = project3D(cx, cy, leaf.stats.mean, w, h);
+        return { leaf, depth: proj.depth };
+      }).sort((a, b) => a.depth - b.depth);
+
+      leaves.forEach(({ leaf }) => {
+        const [x0, x1] = leaf.bounds.x1;
+        const [y0, y1] = leaf.bounds.x2;
+        const z = leaf.stats.mean;
+        const isHov = isLeafHighlighted(leaf);
+
+        const corners = [
+          [x0, y0, z],
+          [x1, y0, z],
+          [x1, y1, z],
+          [x0, y1, z]
+        ];
+        const fill = isHov ? 'rgba(217, 119, 6, 0.45)' : 'rgba(37, 99, 235, 0.30)';
+        const stroke = isHov ? '#d97706' : '#1d4ed8';
+        draw3DPoly(corners, w, h, fill, stroke, isHov ? 2.8 : 1.6);
+
+        // Vertical guide posts from region corners down to floor
+        [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([px, py]) => {
+          draw3DLine(
+            [px, py, 0],
+            [px, py, z],
+            w, h,
+            isHov ? 'rgba(217, 119, 6, 0.7)' : 'rgba(37, 99, 235, 0.22)',
+            isHov ? 1.6 : 1,
+            [3, 3]
+          );
+        });
+      });
+
+      // 5. Data Points (X1, X2, y) with Residual Connectors to Predicted Patch Height ŷ
+      const pts3D = state.points.map(p => {
+        const path = routeSample(p);
+        const leaf = path[path.length - 1];
+        const inHovered = hoveredNode ? path.some(n => n.id === hoveredNode.id) : false;
+        return {
+          p,
+          inHovered,
+          yHat: leaf.stats.mean,
+          proj: project3D(p.x1, p.x2, p.y, w, h),
+          predProj: project3D(p.x1, p.x2, leaf.stats.mean, w, h)
+        };
+      }).sort((a, b) => a.proj.depth - b.proj.depth);
+
+      pts3D.forEach(({ p, inHovered, proj, predProj }) => {
+        // Residual segment between true y and predicted patch ŷ
+        ctx.strokeStyle = inHovered ? 'rgba(217, 119, 6, 0.75)' : 'rgba(220, 38, 38, 0.45)';
+        ctx.lineWidth = inHovered ? 1.8 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(predProj.x, predProj.y);
+        ctx.lineTo(proj.x, proj.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, inHovered ? 6.2 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = inHovered ? '#d97706' : '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+
+    // Search previews are an isolated layer: no trial changes the real tree.
+    function renderSplitSearchOverlay(w, h) {
+      const search = state.splitSearch;
+      if (!search) return;
+      const active = search.status === 'running';
+      const complete = search.status === 'complete';
+      if (!active && !complete) return;
+      const current = active ? search.current : null;
+      const best = search.best;
+      const bounds = search.bounds;
+      if (!bounds || (!active && !best)) return;
+
+      const regression = state.task === 'regression';
+      const is3D = state.dim === '3d';
+      const violet = '#7c3aed';
+      const emerald = '#059669';
+      const bestDash = active ? [7, 5] : [];
+
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (!is3D) {
+        const box = get2DPlotBox(w, h);
+        const yLo = regression ? 0 : bounds.x2[0];
+        const yHi = regression ? 10 : bounds.x2[1];
+        const topLeft = to2DPx(bounds.x1[0], yHi, box);
+        const bottomRight = to2DPx(bounds.x1[1], yLo, box);
+
+        const line = (x1, y1, x2, y2, stroke, width, dash = []) => {
+          const a = to2DPx(x1, y1, box);
+          const b = to2DPx(x2, y2, box);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          ctx.moveTo(a.px, a.py);
+          ctx.lineTo(b.px, b.py);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        };
+
+        const splitLine = (candidate, stroke, width, dash = []) => {
+          if (!candidate) return;
+          if (candidate.feature === 'x1') {
+            line(candidate.threshold, yLo, candidate.threshold, yHi, stroke, width, dash);
+          } else if (!regression && candidate.feature === 'x2') {
+            line(bounds.x1[0], candidate.threshold, bounds.x1[1], candidate.threshold, stroke, width, dash);
+          }
+        };
+
+        if (active) {
+          // Only the selected node is emphasized; all other data remain in the faded base layer.
+          ctx.fillStyle = 'rgba(124, 58, 237, 0.035)';
+          ctx.fillRect(topLeft.px, topLeft.py, bottomRight.px - topLeft.px, bottomRight.py - topLeft.py);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 4]);
+          ctx.strokeRect(topLeft.px, topLeft.py, bottomRight.px - topLeft.px, bottomRight.py - topLeft.py);
+          ctx.setLineDash([]);
+
+          if (regression && current) {
+            // Residuals and means correspond to the two trial children, not the old subtree.
+            for (const idx of search.indices) {
+              const point = state.points[idx];
+              const childStats = point[current.feature] <= current.threshold ? current.leftStats : current.rightStats;
+              if (!childStats) continue;
+              line(point.x1, point.y, point.x1, childStats.mean, 'rgba(124, 58, 237, 0.30)', 1.15);
+            }
+            if (current.leftStats && current.rightStats) {
+              line(bounds.x1[0], current.leftStats.mean, current.threshold, current.leftStats.mean, violet, 3);
+              line(current.threshold, current.rightStats.mean, bounds.x1[1], current.rightStats.mean, violet, 3);
+            }
+          }
+
+          splitLine(current, violet, 3.2);
+          // A dashed emerald line remains visible while the violet candidate sweeps onward.
+          splitLine(best, emerald, 2.5, bestDash);
+
+          // Paint samples last so even samples coincident with a split stay legible.
+          for (const idx of search.indices) {
+            const point = state.points[idx];
+            const pos = to2DPx(point.x1, regression ? point.y : point.x2, box);
+            ctx.beginPath();
+            ctx.arc(pos.px, pos.py, 5.2, 0, Math.PI * 2);
+            ctx.fillStyle = regression ? '#0f172a' : CLASS_INFO[point.cls].hex;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        } else {
+          splitLine(best, emerald, 3.7);
+        }
+      } else {
+        // For regression the vertical coordinate is the target y, never feature X3.
+        const displayBounds = {
+          x1: bounds.x1,
+          x2: bounds.x2,
+          x3: regression ? [0, 10] : bounds.x3
+        };
+
+        const splitPlaneCorners = candidate => {
+          const t = candidate.threshold;
+          const [x0, x1] = displayBounds.x1;
+          const [y0, y1] = displayBounds.x2;
+          const [z0, z1] = displayBounds.x3;
+          if (candidate.feature === 'x1') return [[t, y0, z0], [t, y1, z0], [t, y1, z1], [t, y0, z1]];
+          if (candidate.feature === 'x2') return [[x0, t, z0], [x1, t, z0], [x1, t, z1], [x0, t, z1]];
+          if (!regression && candidate.feature === 'x3') return [[x0, y0, t], [x1, y0, t], [x1, y1, t], [x0, y1, t]];
+          return null;
+        };
+
+        if (active) {
+          draw3DBox(displayBounds, w, h, null, 'rgba(100, 116, 139, 0.70)', 1.05, [3, 4]);
+
+          const surfaces = [];
+          const addSurface = (corners, fill, stroke, width, dash = []) => {
+            if (!corners) return;
+            const center = corners.reduce((acc, p) => [acc[0] + p[0] / corners.length, acc[1] + p[1] / corners.length, acc[2] + p[2] / corners.length], [0, 0, 0]);
+            surfaces.push({ corners, fill, stroke, width, dash, depth: project3D(center[0], center[1], center[2], w, h).depth });
+          };
+
+          if (current) {
+            addSurface(splitPlaneCorners(current), 'rgba(124, 58, 237, 0.15)', violet, 2.5);
+            if (regression && current.leftStats && current.rightStats) {
+              for (const side of ['left', 'right']) {
+                let [x0, x1] = bounds.x1;
+                let [y0, y1] = bounds.x2;
+                if (current.feature === 'x1') {
+                  if (side === 'left') x1 = current.threshold;
+                  else x0 = current.threshold;
+                } else {
+                  if (side === 'left') y1 = current.threshold;
+                  else y0 = current.threshold;
+                }
+                const mean = (side === 'left' ? current.leftStats : current.rightStats).mean;
+                addSurface([[x0, y0, mean], [x1, y0, mean], [x1, y1, mean], [x0, y1, mean]], 'rgba(124, 58, 237, 0.20)', violet, 2);
+              }
+            }
+          }
+
+          surfaces.sort((a, b) => a.depth - b.depth);
+          for (const s of surfaces) draw3DPoly(s.corners, w, h, s.fill, s.stroke, s.width, s.dash);
+          if (best) {
+            const corners = splitPlaneCorners(best);
+            if (corners) draw3DPoly(corners, w, h, null, emerald, 2.5, bestDash);
+          }
+
+          const points = search.indices.map(idx => {
+            const point = state.points[idx];
+            return { point, proj: project3D(point.x1, point.x2, regression ? point.y : point.x3, w, h) };
+          }).sort((a, b) => a.proj.depth - b.proj.depth);
+
+          for (const { point, proj } of points) {
+            if (regression && current) {
+              const childStats = point[current.feature] <= current.threshold ? current.leftStats : current.rightStats;
+              if (childStats) draw3DLine([point.x1, point.x2, point.y], [point.x1, point.x2, childStats.mean], w, h, 'rgba(124, 58, 237, 0.42)', 1.3);
+            }
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, 5.2, 0, Math.PI * 2);
+            ctx.fillStyle = regression ? '#0f172a' : CLASS_INFO[point.cls].hex;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        } else if (best) {
+          const corners = splitPlaneCorners(best);
+          if (corners) draw3DPoly(corners, w, h, 'rgba(5, 150, 105, 0.055)', emerald, 3.2);
+        }
+        if (active) {
+          // Keep axis names legible while the committed fit is faded out.
+          draw3DLine([0, 0, 0], [10.8, 0, 0], w, h, '#334155', 1.7);
+          draw3DLine([0, 0, 0], [0, 10.8, 0], w, h, '#334155', 1.7);
+          draw3DLine([0, 0, 0], [0, 0, 10.8], w, h, '#334155', 1.7);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '800 13px -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          [[11.3, 0, 0, 'X₁', 4], [0, 11.3, 0, 'X₂', 4], [0, 0, 11.3, regression ? 'Target y' : 'X₃', -4]].forEach(([x, y, z, label, offset]) => {
+            const point = project3D(x, y, z, w, h);
+            ctx.fillText(label, point.x, point.y + offset);
+          });
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // Purely graphical evidence that a trial threshold lies between two observations.
+    function renderMidpointContext(w, h) {
+      const search = state.splitSearch;
+      if (!search || search.status !== 'running' || !search.current) return;
+      const candidate = search.current;
+      const lower = state.points[candidate.lowerIndex];
+      const upper = state.points[candidate.upperIndex];
+      const bounds = search.bounds;
+      if (!lower || !upper || !bounds || !Number.isFinite(candidate.lowerValue) || !Number.isFinite(candidate.upperValue)) return;
+
+      const feature = candidate.feature;
+      const regression = state.task === 'regression';
+      const is3D = state.dim === '3d';
+      if (regression && feature === 'x3') return;
+      const amber = '#d97706';
+      const violet = '#7c3aed';
+      let railPoint;
+      let samplePoint;
+      let drawGuide;
+
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([]);
+
+      if (!is3D) {
+        const box = get2DPlotBox(w, h);
+        const floorY = regression ? 0 : bounds.x2[0];
+        const asScreen = p => ({ x: p.px, y: p.py });
+        railPoint = value => asScreen(feature === 'x1'
+          ? to2DPx(value, floorY, box)
+          : to2DPx(bounds.x1[0], value, box));
+        samplePoint = point => asScreen(to2DPx(point.x1, regression ? point.y : point.x2, box));
+        drawGuide = point => {
+          const a = samplePoint(point);
+          const b = railPoint(point[feature]);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        };
+      } else {
+        const origin = [bounds.x1[0], bounds.x2[0], regression ? 0 : bounds.x3[0]];
+        const railWorld = value => {
+          const point = [...origin];
+          point[feature === 'x1' ? 0 : feature === 'x2' ? 1 : 2] = value;
+          return point;
+        };
+        const project = point => project3D(point[0], point[1], point[2], w, h);
+        const sampleWorld = point => [point.x1, point.x2, regression ? point.y : point.x3];
+        railPoint = value => project(railWorld(value));
+        samplePoint = point => project(sampleWorld(point));
+        drawGuide = point => {
+          const p = sampleWorld(point);
+          // Regression guides first drop from target y to the predictor floor.
+          const elbow = feature === 'x3' ? [p[0], origin[1], p[2]] : [p[0], p[1], origin[2]];
+          const end = railWorld(point[feature]);
+          draw3DLine(p, elbow, w, h, 'rgba(217, 119, 6, 0.62)', 1.2, [3, 4]);
+          draw3DLine(elbow, end, w, h, 'rgba(217, 119, 6, 0.62)', 1.2, [3, 4]);
+        };
+      }
+
+      ctx.strokeStyle = 'rgba(217, 119, 6, 0.62)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 4]);
+      drawGuide(lower);
+      drawGuide(upper);
+      ctx.setLineDash([]);
+
+      const railStart = railPoint(bounds[feature][0]);
+      const railEnd = railPoint(bounds[feature][1]);
+      const dx = railEnd.x - railStart.x;
+      const dy = railEnd.y - railStart.y;
+      const length = Math.hypot(dx, dy);
+      const normal = length > 0.5 ? { x: -dy / length, y: dx / length } : { x: 0, y: 1 };
+      const tick = (point, halfLength) => {
+        ctx.beginPath();
+        ctx.moveTo(point.x - normal.x * halfLength, point.y - normal.y * halfLength);
+        ctx.lineTo(point.x + normal.x * halfLength, point.y + normal.y * halfLength);
+        ctx.stroke();
+      };
+
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(railStart.x, railStart.y);
+      ctx.lineTo(railEnd.x, railEnd.y);
+      ctx.stroke();
+
+      // A small rug shows observed values, but is omitted on a foreshortened rail.
+      const values = new Set(search.indices.map(idx => state.points[idx][feature]));
+      if (length > 40 && values.size <= length / 1.8) {
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        for (const value of values) tick(railPoint(value), 2.5);
+      }
+
+      const lowMarker = railPoint(candidate.lowerValue);
+      const highMarker = railPoint(candidate.upperValue);
+      const midpoint = railPoint(candidate.threshold);
+      ctx.strokeStyle = amber;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(lowMarker.x, lowMarker.y);
+      ctx.lineTo(highMarker.x, highMarker.y);
+      ctx.stroke();
+      tick(lowMarker, 5.5);
+      tick(highMarker, 5.5);
+
+      // White halos keep the amber rings visible over class colors and surfaces.
+      for (const point of [lower, upper]) {
+        const pos = samplePoint(point);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 8.7, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = 4.3;
+        ctx.stroke();
+        ctx.strokeStyle = amber;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      // The diamond is placed at the exact midpoint, including subpixel gaps.
+      const radius = 4.4;
+      ctx.beginPath();
+      ctx.moveTo(midpoint.x, midpoint.y - radius);
+      ctx.lineTo(midpoint.x + radius, midpoint.y);
+      ctx.lineTo(midpoint.x, midpoint.y + radius);
+      ctx.lineTo(midpoint.x - radius, midpoint.y);
+      ctx.closePath();
+      ctx.fillStyle = violet;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderSpace() {
+      const rect = spaceCanvas.parentElement.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+      if (isSplitSearchActive() && state.dim === '3d') ctx.globalAlpha = 0.18;
+      if (state.dim === '2d') render2DSpace(w, h);
+      else render3DSpace(w, h);
+      ctx.restore();
+      if (isSplitSearchActive() && state.dim === '2d') {
+        // Fade the committed partitions while retaining crisp, readable axes.
+        const box = get2DPlotBox(w, h);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fillRect(box.x0, box.y0, box.size, box.size);
+        ctx.restore();
+      }
+      renderSplitSearchOverlay(w, h);
+      renderMidpointContext(w, h);
+    }
+
+    /**
+     * ============================================================================
+     * GLOBAL METRICS, LEGENDS & FORMULA BAR
+     * ============================================================================
+     */
+    function updateGlobalStats() {
+      const leaves = getLeaves(state.root);
+      const totalN = Math.max(1, state.points.length);
+      let maxDepth = 0;
+
+      function traverseDepth(n) {
+        if (!n) return;
+        if (n.depth > maxDepth) maxDepth = n.depth;
+        traverseDepth(n.left);
+        traverseDepth(n.right);
+      }
+      traverseDepth(state.root);
+
+      document.getElementById('statLeaves').textContent = leaves.length;
+      document.getElementById('statDepth').textContent = maxDepth;
+
+      if (state.task === 'classification') {
+        let weightedGini = 0;
+        let correct = 0;
+        leaves.forEach(lf => {
+          weightedGini += (lf.stats.n / totalN) * lf.stats.gini;
+          correct += lf.stats.counts[lf.stats.predClass];
+        });
+        document.getElementById('statLossName').textContent = 'Weighted Gini';
+        document.getElementById('statLoss').textContent = weightedGini.toFixed(3);
+        document.getElementById('statScoreName').textContent = 'Accuracy';
+        document.getElementById('statScore').textContent = `${((correct / totalN) * 100).toFixed(1)}%`;
+      } else {
+        let totalSSE = 0;
+        let globalMean = 0;
+        state.points.forEach(p => { globalMean += p.y; });
+        globalMean /= totalN;
+        let totalSST = 0;
+        state.points.forEach(p => { totalSST += Math.pow(p.y - globalMean, 2); });
+
+        leaves.forEach(lf => {
+          totalSSE += lf.stats.mse * lf.stats.n;
+        });
+        const mse = totalSSE / totalN;
+        const r2 = totalSST > 0 ? Math.max(0, 1 - totalSSE / totalSST) : 1;
+
+        document.getElementById('statLossName').textContent = 'Global MSE';
+        document.getElementById('statLoss').textContent = mse.toFixed(3);
+        document.getElementById('statScoreName').textContent = 'R² Score';
+        document.getElementById('statScore').textContent = r2.toFixed(3);
+      }
+
+      const formulaEl = document.getElementById('formulaDisplay');
+      if (state.showFormula) {
+        formulaEl.style.display = 'inline-block';
+        formulaEl.textContent = state.task === 'classification'
+          ? 'Gini(S) = 1 − ∑ pₖ²   |   Gain = Gini(parent) − [ (n_L/n)Gini(L) + (n_R/n)Gini(R) ]'
+          : 'MSE(S) = (1/n) ∑ (yᵢ − ȳ)²   |   Gain = MSE(parent) − [ (n_L/n)MSE(L) + (n_R/n)MSE(R) ]';
+      } else {
+        formulaEl.style.display = 'none';
+      }
+    }
+
+    function updateLegendsAndHeaders() {
+      const legendEl = document.getElementById('legendContainer');
+      const btnDim2D = document.getElementById('btnDim2D');
+      const btnDim3D = document.getElementById('btnDim3D');
+
+      if (state.task === 'classification') {
+        btnDim2D.textContent = '2D Space (X₁, X₂)';
+        btnDim3D.textContent = '3D Space (X₁, X₂, X₃)';
+        legendEl.style.display = 'flex';
+        legendEl.innerHTML = CLASS_INFO.map(c =>
+          `<span class="legend-pill"><span class="dot" style="background:${c.hex};"></span>${c.name}</span>`
+        ).join('');
+      } else {
+        btnDim2D.textContent = '2D (X₁, y)';
+        btnDim3D.textContent = '3D (X₁, X₂, y)';
+        legendEl.style.display = 'flex';
+        legendEl.innerHTML = `
+          <span class="legend-pill"><span class="dot" style="background:#0f172a;"></span>Sample yᵢ</span>
+          <span class="legend-pill"><span style="display:inline-block; width:14px; height:3px; background:#2563eb; border-radius:2px;"></span>Leaf Mean ŷ</span>
+        `;
+      }
+
+      if (state.dim === '2d') {
+        if (state.task === 'regression') {
+          document.getElementById('spaceTitle').textContent = '2D Regression Fit (Predictor X₁ vs. Target y)';
+          document.getElementById('spaceHint').textContent = 'Vertical axis measures Target y • Blue step curve shows leaf predictions ŷ';
+        } else {
+          document.getElementById('spaceTitle').textContent = '2D Feature Space (X₁, X₂) & Orthogonal Partitions';
+          document.getElementById('spaceHint').textContent = 'Hover over any point or region to trace its path down the tree';
+        }
+        spaceCanvas.style.cursor = 'crosshair';
+      } else {
+        if (state.task === 'regression') {
+          document.getElementById('spaceTitle').textContent = '3D Regression Step Fit (X₁, X₂ vs. Target y)';
+          document.getElementById('spaceHint').textContent = 'Vertical axis measures Target y • Drag to rotate 3D step patches & residuals';
+        } else {
+          document.getElementById('spaceTitle').textContent = '3D Feature Space (X₁, X₂, X₃) & Cutting Planes';
+          document.getElementById('spaceHint').textContent = 'Drag to rotate 3D camera • Scroll to zoom • Hover tree nodes to inspect 3D regions';
+        }
+        spaceCanvas.style.cursor = 'grab';
+      }
+    }
+
+    function populateDatasetOptions() {
+      const sel = document.getElementById('datasetSelect');
+      const list = DATASETS[state.task];
+      sel.innerHTML = list.map(d => `<option value="${d.key}">${d.label}</option>`).join('');
+      state.datasetKey = list[0].key;
+      sel.value = state.datasetKey;
+    }
+
+    function renderAll() {
+      renderTreeDOM();
+      updateSearchNodePreview();
+      if (state.treeFitToView) centerTreeViewport();
+      renderSpace();
+      updateGlobalStats();
+    }
+
+    /**
+     * ============================================================================
+     * INTERACTIVE CANVAS & VIEWPORT EVENTS (PAN, ZOOM, 3D ORBIT, PATH TRACING)
+     * ============================================================================
+     */
+    const treeViewport = document.getElementById('treeViewport');
+
+    treeViewport.addEventListener('mousedown', e => {
+      if (e.button !== 0 || e.target.closest('.node-card')) return;
+      state.isDraggingTree = true;
+      state.dragStartX = e.clientX - state.treePanX;
+      state.dragStartY = e.clientY - state.treePanY;
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (state.isDraggingTree) {
+        if (e.clientX - state.dragStartX !== state.treePanX || e.clientY - state.dragStartY !== state.treePanY) state.treeFitToView = false;
+        state.treePanX = e.clientX - state.dragStartX;
+        state.treePanY = e.clientY - state.dragStartY;
+        applyTreeTransform();
+      }
+      if (state.isDragging3D) {
+        const dx = e.clientX - state.lastMouse3D.x;
+        const dy = e.clientY - state.lastMouse3D.y;
+        state.lastMouse3D = { x: e.clientX, y: e.clientY };
+        state.camYaw += dx * 0.008;
+        state.camPitch = Math.max(-1.2, Math.min(1.2, state.camPitch + dy * 0.008));
+        renderSpace();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.isDraggingTree = false;
+      state.isDragging3D = false;
+    });
+
+    treeViewport.addEventListener('wheel', e => {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      const rect = treeViewport.getBoundingClientRect();
+      const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? treeViewport.clientHeight : 1);
+      const factor = Math.exp(-Math.max(-120, Math.min(120, pixels)) * 0.0015);
+      setTreeZoom(
+        state.treeScale * factor,
+        e.clientX - rect.left - (treeViewport.clientLeft || 0),
+        e.clientY - rect.top - (treeViewport.clientTop || 0)
+      );
+    }, { passive: false });
+
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      setTreeZoom(state.treeScale * 1.2);
+    });
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      setTreeZoom(state.treeScale / 1.2);
+    });
+    document.getElementById('btnCenterTree').addEventListener('click', centerTreeViewport);
+
+    // Feature Space Canvas Interactions
+    spaceCanvas.addEventListener('mousedown', e => {
+      if (state.dim === '3d') {
+        state.isDragging3D = true;
+        state.lastMouse3D = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    spaceCanvas.addEventListener('wheel', e => {
+      if (state.dim === '3d') {
+        e.preventDefault();
+        state.camZoom = Math.max(0.6, Math.min(1.8, state.camZoom + (e.deltaY < 0 ? 0.08 : -0.08)));
+        renderSpace();
+      }
+    }, { passive: false });
+
+    spaceCanvas.addEventListener('mousemove', e => {
+      if (isSplitSearchActive()) return;
+      if (state.dim !== '2d') return;
+      const rect = spaceCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const box = get2DPlotBox(rect.width, rect.height);
+      const { x1, x2 } = from2DPx(px, py, box);
+
+      if (x1 >= 0 && x1 <= 10 && x2 >= 0 && x2 <= 10) {
+        const queryPt = { x1, x2, x3: 5.0 };
+        state.hoverPoint = queryPt;
+        const path = routeSample(queryPt);
+        state.queryPathIds = new Set(path.map(n => n.id));
+
+        // Highlight active query path nodes without rebuilding DOM
+        document.querySelectorAll('.node-card').forEach(card => {
+          const id = Number(card.dataset.nodeId);
+          card.classList.toggle('on-query-path', state.queryPathIds.has(id));
+        });
+        renderSpace();
+      } else if (state.hoverPoint) {
+        clearHoverPath();
+      }
+    });
+
+    spaceCanvas.addEventListener('mouseleave', clearHoverPath);
+
+    function clearHoverPath() {
+      state.hoverPoint = null;
+      if (state.queryPathIds.size > 0) {
+        state.queryPathIds.clear();
+        document.querySelectorAll('.node-card').forEach(card => card.classList.remove('on-query-path'));
+      }
+      renderSpace();
+    }
+
+    /**
+     * ============================================================================
+     * TOOLBAR CONTROLS WIRING
+     * ============================================================================
+     */
+    document.getElementById('btnTaskCls').addEventListener('click', () => {
+      if (state.task === 'classification') return;
+      cancelSplitSearch(false);
+      state.task = 'classification';
+      document.getElementById('btnTaskCls').classList.add('active');
+      document.getElementById('btnTaskReg').classList.remove('active');
+      populateDatasetOptions();
+      state.points = generateDataset(state.task, state.datasetKey);
+      updateLegendsAndHeaders();
+      buildStarterTree();
+      centerTreeViewport();
+    });
+
+    document.getElementById('btnTaskReg').addEventListener('click', () => {
+      if (state.task === 'regression') return;
+      cancelSplitSearch(false);
+      state.task = 'regression';
+      document.getElementById('btnTaskReg').classList.add('active');
+      document.getElementById('btnTaskCls').classList.remove('active');
+      populateDatasetOptions();
+      state.points = generateDataset(state.task, state.datasetKey);
+      updateLegendsAndHeaders();
+      buildStarterTree();
+      centerTreeViewport();
+    });
+
+    document.getElementById('btnDim2D').addEventListener('click', () => {
+      if (state.dim === '2d') return;
+      cancelSplitSearch(false);
+      state.dim = '2d';
+      document.getElementById('btnDim2D').classList.add('active-emerald');
+      document.getElementById('btnDim3D').classList.remove('active-emerald');
+      recomputeTree();
+      updateLegendsAndHeaders();
+      renderAll();
+    });
+
+    document.getElementById('btnDim3D').addEventListener('click', () => {
+      if (state.dim === '3d') return;
+      cancelSplitSearch(false);
+      state.dim = '3d';
+      document.getElementById('btnDim3D').classList.add('active-emerald');
+      document.getElementById('btnDim2D').classList.remove('active-emerald');
+      recomputeTree();
+      updateLegendsAndHeaders();
+      renderAll();
+    });
+
+    document.getElementById('datasetSelect').addEventListener('change', e => {
+      cancelSplitSearch(false);
+      state.datasetKey = e.target.value;
+      state.points = generateDataset(state.task, state.datasetKey);
+      buildStarterTree();
+      centerTreeViewport();
+    });
+
+    document.getElementById('btnAutoGrow').addEventListener('click', () => autoGrowTree(3));
+
+    document.getElementById('btnResetTree').addEventListener('click', () => {
+      cancelSplitSearch(false);
+      state.nextNodeId = 1;
+      state.root = createLeafNode(0, { x1: [0, 10], x2: [0, 10], x3: [0, 10] });
+      recomputeTree();
+      renderAll();
+      centerTreeViewport();
+    });
+
+    document.getElementById('btnToggleFormula').addEventListener('click', () => {
+      state.showFormula = !state.showFormula;
+      document.getElementById('btnToggleFormula').textContent = state.showFormula ? 'Hide Split Formula' : 'Show Split Formula';
+      updateGlobalStats();
+    });
+
+    window.addEventListener('resize', resizeSpaceCanvas);
+    window.addEventListener('resize', handleTreeViewportResize);
+    // Keep the canvas sharp when the surrounding layout changes.
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resizeSpaceCanvas).observe(spaceCanvas.parentElement);
+      new ResizeObserver(handleTreeViewportResize).observe(treeViewport);
+    }
+
+    // Initialize Lecture Studio
+    window.onload = function () {
+      populateDatasetOptions();
+      state.points = generateDataset(state.task, state.datasetKey);
+      updateLegendsAndHeaders();
+      buildStarterTree();
+      resizeSpaceCanvas();
+      centerTreeViewport();
+    };
+  </script>
+</body>
+</html>
