@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sklearn.ensemble.GradientBoostingRegressor Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    .canvas-dot-bg {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .estimator-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .estimator-card:hover { transform: translateY(-2px); }
+    .estimator-card.active-card {
+      border-color: #d97706 !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25), 0 10px 20px -4px rgba(15, 23, 42, 0.12) !important;
+    }
+    .estimator-card.selected-card {
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22), 0 10px 20px -4px rgba(15, 23, 42, 0.12) !important;
+    }
+    @keyframes popPulse {
+      0% { transform: scale(0.86); }
+      55% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .grad-pulse-anim {
+      animation: popPulse 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- TOP LECTURE CONTROL BAR -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200 shadow-xs z-40 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shadow-xs font-mono-code font-bold text-xs">
+        GBR
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight font-mono-code">sklearn.ensemble.GradientBoostingRegressor</h1>
+      </div>
+    </div>
+
+    <!-- Dataset & Sample Seed -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
+        <label for="datasetSelect" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dataset (n=24):</label>
+        <select id="datasetSelect" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer pr-1">
+          <option value="sine_wave" selected>Smooth Sine Wave</option>
+          <option value="step_function">Step Function</option>
+          <option value="quadratic_curve">Quadratic Curve</option>
+          <option value="noisy_outlier">Wave + Outlier</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1.5 bg-indigo-50/80 border border-indigo-200 rounded-lg px-2.5 py-1">
+        <label for="sampleSeedSelect" class="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">Sample Seed:</label>
+        <select id="sampleSeedSelect" class="text-xs font-mono-code font-bold text-indigo-950 bg-transparent outline-none cursor-pointer pr-0.5">
+          <option value="1" selected>1 (Default)</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnPlay" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-xs">
+        <span id="playIcon">▶</span>
+        <span id="playText">Boost &amp; Animate</span>
+      </button>
+      <button id="btnBack" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        ← Back
+      </button>
+      <button id="btnStep" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors">
+        Step →
+      </button>
+      <button id="btnReset" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        Reset
+      </button>
+      <select id="speedSelect" class="px-2 py-1.5 text-xs font-mono-code font-semibold rounded-lg bg-slate-50 border border-slate-200 text-slate-700 outline-none cursor-pointer">
+        <option value="650">Slow (0.65s)</option>
+        <option value="280" selected>Normal</option>
+        <option value="80">Fast</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- LIVE STEP NARRATOR BAR -->
+  <section class="bg-slate-900 text-slate-100 border-b border-slate-700 px-4 py-1.5 z-30 shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex items-center gap-2">
+        <span id="phaseBadge" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-mono-code font-bold uppercase text-[10px]">READY</span>
+        <span id="stepNarrator" class="text-slate-200 font-medium">Configure Gradient Boosting hyperparameters on the left and click <strong class="text-emerald-400">Boost &amp; Animate</strong> (or <strong class="text-amber-300">Step →</strong>) to compute residuals and fit trees.</span>
+      </div>
+      <span id="stepCounter" class="font-mono-code text-slate-400">Step 0 / 0</span>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 w-full overflow-hidden">
+
+    <!-- LEFT SIDEBAR: SCIKIT-LEARN GRADIENT BOOSTING HYPERPARAMETERS -->
+    <aside class="w-full lg:w-[300px] xl:w-[325px] shrink-0 bg-slate-900 text-slate-100 border-b lg:border-b-0 lg:border-r border-slate-700 flex flex-col max-h-52 lg:max-h-none overflow-y-auto z-20">
+      <div class="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between sticky top-0 bg-slate-900/95 backdrop-blur-xs z-10">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Hyperparameters</span>
+        <span class="text-[10px] font-mono-code text-slate-400">scikit-learn API</span>
+      </div>
+
+      <div class="p-3 font-mono-code text-xs space-y-1.5 flex-1">
+        <div class="text-amber-400 font-bold text-[12px]">GradientBoostingRegressor(</div>
+
+        <div class="pl-2.5 space-y-1.5">
+          <!-- loss -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-purple-500/40 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-purple-200 text-[11px]">loss=</span>
+            <select id="hpLoss" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-purple-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="squared_error" selected class="bg-slate-900">'squared_error'</option>
+              <option value="absolute_error" class="bg-slate-900">'absolute_error'</option>
+              <option value="huber" class="bg-slate-900">'huber'</option>
+            </select>
+          </label>
+
+          <!-- learning_rate (nu) -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">learning_rate=</span>
+            <select id="hpLearningRate" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-amber-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="0.1" selected class="bg-slate-900">0.1 (default)</option>
+              <option value="0.25" class="bg-slate-900">0.25</option>
+              <option value="0.5" class="bg-slate-900">0.5</option>
+              <option value="1.0" class="bg-slate-900">1.0</option>
+            </select>
+          </label>
+
+          <!-- n_estimators -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">n_estimators=</span>
+            <select id="hpNEstimators" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1" class="bg-slate-900">1</option>
+              <option value="3" class="bg-slate-900">3</option>
+              <option value="5" class="bg-slate-900">5</option>
+              <option value="8" selected class="bg-slate-900">8</option>
+              <option value="12" class="bg-slate-900">12</option>
+              <option value="20" class="bg-slate-900">20</option>
+            </select>
+          </label>
+
+          <!-- subsample -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">subsample=</span>
+            <select id="hpSubsample" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-teal-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1.0" selected class="bg-slate-900">1.0 (default)</option>
+              <option value="0.75" class="bg-slate-900">0.75</option>
+              <option value="0.5" class="bg-slate-900">0.5</option>
+            </select>
+          </label>
+
+          <!-- max_depth -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">max_depth=</span>
+            <select id="hpMaxDepth" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1" class="bg-slate-900">1 (Stump)</option>
+              <option value="2" selected class="bg-slate-900">2</option>
+              <option value="3" class="bg-slate-900">3 (default)</option>
+              <option value="4" class="bg-slate-900">4</option>
+            </select>
+          </label>
+
+          <!-- min_samples_split -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">min_samples_split=</span>
+            <select id="hpMinSamplesSplit" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="2" selected class="bg-slate-900">2 (default)</option>
+              <option value="4" class="bg-slate-900">4</option>
+              <option value="6" class="bg-slate-900">6</option>
+            </select>
+          </label>
+
+          <!-- min_samples_leaf -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">min_samples_leaf=</span>
+            <select id="hpMinSamplesLeaf" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1" selected class="bg-slate-900">1 (default)</option>
+              <option value="2" class="bg-slate-900">2</option>
+              <option value="4" class="bg-slate-900">4</option>
+            </select>
+          </label>
+
+          <!-- n_iter_no_change (Early Stopping) -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-rose-500/40 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-rose-200 text-[11px]">n_iter_no_change=</span>
+            <select id="hpNIterNoChange" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-rose-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="none" selected class="bg-slate-900">None (default)</option>
+              <option value="2" class="bg-slate-900">2</option>
+              <option value="3" class="bg-slate-900">3</option>
+              <option value="5" class="bg-slate-900">5</option>
+            </select>
+          </label>
+
+          <!-- validation_fraction -->
+          <label id="lblValidationFraction" class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-rose-500/30 rounded-lg px-2.5 py-1.5 cursor-pointer transition-opacity">
+            <span class="text-rose-200/90 text-[11px]">validation_fraction=</span>
+            <select id="hpValidationFraction" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-rose-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="0.1" selected class="bg-slate-900">0.1 (default)</option>
+              <option value="0.2" class="bg-slate-900">0.2</option>
+              <option value="0.25" class="bg-slate-900">0.25</option>
+              <option value="0.33" class="bg-slate-900">0.33</option>
+            </select>
+          </label>
+
+          <!-- random_state -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer">
+            <span class="text-slate-300 text-[11px]">random_state=</span>
+            <select id="hpRandomState" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="42" selected class="bg-slate-900">42</option>
+              <option value="7" class="bg-slate-900">7</option>
+              <option value="99" class="bg-slate-900">99</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="text-amber-400 font-bold text-[12px]">)</div>
+      </div>
+    </aside>
+
+    <!-- CENTER & RIGHT WORKSPACE CONTAINER -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden">
+
+      <!-- CENTER PANE: SEQUENTIAL BOOSTING TREES (F_0 + ν·h_1 + ν·h_2 ...) -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 relative min-h-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white/90 backdrop-blur-xs border-b border-slate-200/80 shrink-0 z-20">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Additive Trees</span>
+            <span id="builtCountBadge" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono-code text-[10px] font-semibold">0 / 8 Trees</span>
+            <span id="earlyStopBadge" class="hidden px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-mono-code text-[10px] font-bold">Early Stopped</span>
+          </div>
+
+          <div class="flex items-center gap-2 font-mono-code text-[11px]">
+            <span id="metricRmse" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">RMSE: —</span>
+            <button id="metricInitPred" type="button" class="px-2 py-0.5 rounded-md bg-amber-600 text-white hover:bg-amber-700 font-bold border border-amber-700 shadow-2xs transition-colors">F₀: —</button>
+          </div>
+        </div>
+
+        <div id="estimatorsContainer" class="flex-1 overflow-y-auto p-3.5 canvas-dot-bg"></div>
+      </section>
+
+      <!-- RIGHT PANE: ADDITIVE FIT & RESIDUALS / PSEUDO-RESIDUALS TABLE / TRAINING LOSS -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col bg-white relative min-h-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200/80 shrink-0 z-20">
+          <div class="flex items-center gap-2">
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group">
+              <button id="btnModeFit" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs">
+                Additive Fit &amp; Residuals
+              </button>
+              <button id="btnModeResiduals" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-purple-600"></span>
+                Pseudo-Residuals rᵢₘ
+              </button>
+              <button id="btnModeLoss" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                Loss &amp; Early Stop
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-800">
+              <span class="w-2 h-2 rounded-full bg-[#2563eb]"></span>Train
+            </span>
+            <span id="valLegendBadge" class="hidden inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-900">
+              <span class="w-2 h-2 rotate-45 bg-[#e11d48]"></span>Val
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-800">
+              <span class="w-2.5 h-0.5 bg-[#0f172a]"></span>Fₘ(x)
+            </span>
+          </div>
+        </div>
+
+        <!-- VIEW A: SPLIT CANVAS (TOP: F_m(x) CURVE + RESIDUAL ARROWS | BOTTOM: TREE h_m(x) FIT ON r_im) -->
+        <div id="fitView" class="flex-1 flex flex-col min-h-0">
+          <div class="px-4 py-1.5 bg-slate-50 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 shrink-0">
+            <span class="font-mono-code text-[10.5px] text-slate-500">Top: Fₘ(x) = F₀ + Σ ν·hₜ(x) • Bottom: hₘ(x) fitted to rᵢₘ = −∂L/∂F</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-slate-700 bg-white border border-slate-200 rounded-md px-2 py-0.5 shadow-2xs hover:bg-slate-50">
+              <input id="chkShowResiduals" type="checkbox" checked class="accent-slate-900 rounded cursor-pointer" />
+              <span>Residual arrows</span>
+            </label>
+          </div>
+
+          <div id="plotContainer" class="flex-1 relative w-full h-full min-h-0 overflow-hidden bg-white cursor-crosshair">
+            <canvas id="gbCanvas" class="block w-full h-full"></canvas>
+
+            <!-- Floating Additive Prediction HUD -->
+            <div id="voteHud" class="absolute top-3 right-3 bg-slate-900/95 text-slate-100 border border-slate-700 rounded-xl px-3.5 py-2.5 shadow-lg backdrop-blur-xs max-w-[300px] z-20">
+              <div class="flex items-center justify-between gap-3 border-b border-slate-700/80 pb-1.5 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Additive Sum Fₘ(x*)</span>
+                <span id="hudQueryCoords" class="font-mono-code text-[10px] text-slate-300">x* = 5.00</span>
+              </div>
+              <div id="hudVoteDetails" class="text-[11px] space-y-1">
+                <div class="text-slate-400">Fit trees to inspect additive prediction.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW B: PSEUDO-RESIDUALS r_im & LEAF VALUES TABLE -->
+        <div id="residualsView" class="hidden flex-1 flex flex-col min-h-0 overflow-y-auto bg-slate-50/50"></div>
+
+        <!-- VIEW C: TRAINING & VALIDATION LOSS CURVE + EARLY STOPPING -->
+        <div id="lossView" class="hidden flex-1 flex flex-col min-h-0 overflow-y-auto bg-slate-50/50"></div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & PRNG
+    // =========================================================================
+    const TOL = 1e-4; // scikit-learn default tol=1e-4 for n_iter_no_change
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function round2(val) {
+      return Math.round(val * 100) / 100;
+    }
+
+    function median(arr) {
+      if (!arr || arr.length === 0) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : 0.5 * (sorted[mid - 1] + sorted[mid]);
+    }
+
+    function quantile(arr, q) {
+      if (!arr || arr.length === 0) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const pos = (sorted.length - 1) * q;
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      if (sorted[base + 1] !== undefined) {
+        return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+      }
+      return sorted[base];
+    }
+
+    // =========================================================================
+    // 2. 1D REGRESSION DATASETS (n = 24, X in [0, 10], y in [0, 10])
+    // =========================================================================
+    function trueTargetFn(datasetId, x) {
+      if (datasetId === 'sine_wave') {
+        return 5.0 + 3.1 * Math.sin(x * 0.72);
+      }
+      if (datasetId === 'step_function') {
+        if (x < 3.3) return 2.2;
+        if (x < 6.8) return 7.6;
+        return 4.2;
+      }
+      if (datasetId === 'quadratic_curve') {
+        return 1.8 + 0.27 * Math.pow(x - 5.0, 2);
+      }
+      // noisy_outlier
+      return 4.8 + 2.8 * Math.sin(x * 0.68);
+    }
+
+    const DATASETS = {
+      sine_wave: (drawNum = 1) => {
+        const rng = mulberry32(101 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const x = drawNum === 1
+            ? round2(0.35 + (i / 23) * 9.3 + (rng() - 0.5) * 0.16)
+            : round2(0.3 + rng() * 9.4);
+          const y = round2(clamp(trueTargetFn('sine_wave', x) + (rng() - 0.5) * 0.55, 0.4, 9.6));
+          pts.push({ id: i, x, y });
+        }
+        return pts.sort((a, b) => a.x - b.x).map((p, idx) => ({ ...p, id: idx }));
+      },
+      step_function: (drawNum = 1) => {
+        const rng = mulberry32(202 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const x = drawNum === 1
+            ? round2(0.35 + (i / 23) * 9.3 + (rng() - 0.5) * 0.14)
+            : round2(0.3 + rng() * 9.4);
+          const y = round2(clamp(trueTargetFn('step_function', x) + (rng() - 0.5) * 0.5, 0.4, 9.6));
+          pts.push({ id: i, x, y });
+        }
+        return pts.sort((a, b) => a.x - b.x).map((p, idx) => ({ ...p, id: idx }));
+      },
+      quadratic_curve: (drawNum = 1) => {
+        const rng = mulberry32(303 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const x = drawNum === 1
+            ? round2(0.35 + (i / 23) * 9.3 + (rng() - 0.5) * 0.16)
+            : round2(0.3 + rng() * 9.4);
+          const y = round2(clamp(trueTargetFn('quadratic_curve', x) + (rng() - 0.5) * 0.5, 0.4, 9.6));
+          pts.push({ id: i, x, y });
+        }
+        return pts.sort((a, b) => a.x - b.x).map((p, idx) => ({ ...p, id: idx }));
+      },
+      noisy_outlier: (drawNum = 1) => {
+        const rng = mulberry32(404 + (drawNum - 1) * 9973);
+        const pts = [];
+        const outIdx = drawNum === 1 ? 14 : Math.floor(rng() * 24);
+        for (let i = 0; i < 24; i++) {
+          const x = drawNum === 1
+            ? round2(0.35 + (i / 23) * 9.3 + (rng() - 0.5) * 0.16)
+            : round2(0.3 + rng() * 9.4);
+          let y = trueTargetFn('noisy_outlier', x) + (rng() - 0.5) * 0.65;
+          if (i === outIdx) y = 9.3;
+          pts.push({ id: i, x, y: round2(clamp(y, 0.4, 9.6)) });
+        }
+        return pts.sort((a, b) => a.x - b.x).map((p, idx) => ({ ...p, id: idx }));
+      }
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      datasetId: 'sine_wave',
+      datasetDrawCount: 1,
+      points: [],
+      rightPaneMode: 'fit', // 'fit' | 'residuals' | 'loss'
+      showResiduals: true,
+      showTrueCurve: true,
+
+      params: {
+        loss: 'squared_error', // 'squared_error' | 'absolute_error' | 'huber'
+        learning_rate: 0.1,
+        n_estimators: 8,
+        subsample: 1.0,
+        max_depth: 2,
+        min_samples_split: 2,
+        min_samples_leaf: 1,
+        n_iter_no_change: null, // null | int (2, 3, 5)
+        validation_fraction: 0.1,
+        random_state: 42
+      },
+
+      trainIndices: [],
+      valIndices: [],
+      valSet: new Set(),
+      earlyStoppedAt: null, // stage number (1-indexed) where early stopping triggered, or null
+      bestValLoss: Infinity,
+
+      steps: [],
+      stepIndex: 0,
+      isPlaying: false,
+      timerId: null,
+
+      initPred: 5.0,
+      rounds: [],             // boosting stages visible up to current step (r.treeFitted indicates whether tree is shown yet)
+      currentPreds: [],       // F_m(x_i) for all N points
+      currentPseudoRes: [],   // r_im = -dL/dF(x_i) for all N points
+      activeRoundIdx: null,
+      selectedRoundIdx: null,
+      hoveredPointId: null,
+      queryX: 5.0
+    };
+
+    // =========================================================================
+    // 4. SCIKIT-LEARN GRADIENT BOOSTING LOSS, PSEUDO-RESIDUALS & LEAF UPDATES
+    // =========================================================================
+    function computeInitPrediction(trainYs, lossType) {
+      if (lossType === 'absolute_error') {
+        return round2(median(trainYs));
+      }
+      if (lossType === 'huber') {
+        let est = median(trainYs);
+        const absDiffs = trainYs.map(y => Math.abs(y - est));
+        const delta = Math.max(0.25, quantile(absDiffs, 0.9));
+        let num = 0, den = 0;
+        for (const y of trainYs) {
+          const d = y - est;
+          const w = Math.abs(d) <= delta ? 1.0 : delta / Math.abs(d);
+          num += w * y;
+          den += w;
+        }
+        return round2(den > 0 ? num / den : est);
+      }
+      return round2(trainYs.reduce((a, b) => a + b, 0) / trainYs.length);
+    }
+
+    function computePseudoResiduals(ys, preds, lossType) {
+      const diffs = ys.map((y, i) => y - preds[i]);
+      if (lossType === 'absolute_error') {
+        return diffs.map(d => (d > 1e-9 ? 1.0 : d < -1e-9 ? -1.0 : 0.0));
+      }
+      if (lossType === 'huber') {
+        const absDiffs = diffs.map(Math.abs);
+        const delta = Math.max(0.25, quantile(absDiffs, 0.9));
+        return diffs.map(d => (Math.abs(d) <= delta ? d : delta * Math.sign(d)));
+      }
+      return diffs;
+    }
+
+    function computeTerminalLeafGamma(leafIndices, ys, prevPreds, lossType) {
+      const rawRes = leafIndices.map(idx => ys[idx] - prevPreds[idx]);
+      if (rawRes.length === 0) return 0;
+
+      if (lossType === 'absolute_error') {
+        return median(rawRes);
+      }
+      if (lossType === 'huber') {
+        const allAbs = ys.map((y, i) => Math.abs(y - prevPreds[i]));
+        const delta = Math.max(0.25, quantile(allAbs, 0.9));
+        const rMed = median(rawRes);
+        let adj = 0;
+        for (const r of rawRes) {
+          const d = r - rMed;
+          adj += Math.sign(d) * Math.min(delta, Math.abs(d));
+        }
+        return rMed + adj / rawRes.length;
+      }
+      return rawRes.reduce((a, b) => a + b, 0) / rawRes.length;
+    }
+
+    function computeLossForIndices(indices, ys, preds, lossType) {
+      if (!indices || indices.length === 0) return 0;
+      const diffs = indices.map(idx => ys[idx] - preds[idx]);
+      if (lossType === 'absolute_error') {
+        return diffs.reduce((s, d) => s + Math.abs(d), 0) / indices.length;
+      }
+      if (lossType === 'huber') {
+        const absDiffs = diffs.map(Math.abs);
+        const delta = Math.max(0.25, quantile(absDiffs, 0.9));
+        const total = diffs.reduce((s, d) => {
+          const ad = Math.abs(d);
+          return s + (ad <= delta ? 0.5 * d * d : delta * (ad - 0.5 * delta));
+        }, 0);
+        return total / indices.length;
+      }
+      return diffs.reduce((s, d) => s + d * d, 0) / indices.length;
+    }
+
+    function calcMSE(indices, targets) {
+      if (indices.length === 0) return 0;
+      let mean = 0;
+      for (const idx of indices) mean += targets[idx];
+      mean /= indices.length;
+      let sumSq = 0;
+      for (const idx of indices) {
+        const diff = targets[idx] - mean;
+        sumSq += diff * diff;
+      }
+      return sumSq / indices.length;
+    }
+
+    function buildGBDTRegressionTree(inBagIndices, pseudoRes, ys, prevPreds, params) {
+      let nodeId = 1;
+      const splitsLog = [];
+
+      function makeNode(indices, depth) {
+        const gammaVal = computeTerminalLeafGamma(indices, ys, prevPreds, params.loss);
+        return {
+          id: nodeId++,
+          isLeaf: true,
+          threshold: null,
+          left: null,
+          right: null,
+          indices,
+          mse: calcMSE(indices, pseudoRes),
+          gamma: gammaVal,
+          depth
+        };
+      }
+
+      function grow(node) {
+        if (
+          node.depth >= params.max_depth ||
+          node.indices.length < params.min_samples_split ||
+          node.indices.length < 2 * params.min_samples_leaf
+        ) {
+          return;
+        }
+
+        const sortedVals = Array.from(new Set(node.indices.map(i => state.points[i].x))).sort((a, b) => a - b);
+        if (sortedVals.length < 2) return;
+
+        let bestImpurity = Infinity;
+        let bestSplit = null;
+
+        for (let k = 0; k < sortedVals.length - 1; k++) {
+          const thresh = round2((sortedVals[k] + sortedVals[k + 1]) / 2);
+          const leftIdx = [];
+          const rightIdx = [];
+          for (const idx of node.indices) {
+            if (state.points[idx].x <= thresh) leftIdx.push(idx);
+            else rightIdx.push(idx);
+          }
+          if (leftIdx.length < params.min_samples_leaf || rightIdx.length < params.min_samples_leaf) continue;
+
+          const imp =
+            (leftIdx.length / node.indices.length) * calcMSE(leftIdx, pseudoRes) +
+            (rightIdx.length / node.indices.length) * calcMSE(rightIdx, pseudoRes);
+
+          if (imp < bestImpurity - 1e-12) {
+            bestImpurity = imp;
+            bestSplit = { threshold: thresh, leftIdx, rightIdx, imp };
+          }
+        }
+
+        if (bestSplit && bestSplit.imp < node.mse - 1e-9) {
+          node.isLeaf = false;
+          node.threshold = bestSplit.threshold;
+          node.left = makeNode(bestSplit.leftIdx, node.depth + 1);
+          node.right = makeNode(bestSplit.rightIdx, node.depth + 1);
+          splitsLog.push({
+            depth: node.depth,
+            threshold: bestSplit.threshold,
+            mseReduction: node.mse - bestSplit.imp,
+            leftGamma: node.left.gamma,
+            rightGamma: node.right.gamma,
+            nSamples: node.indices.length
+          });
+          grow(node.left);
+          grow(node.right);
+        }
+      }
+
+      const root = makeNode(inBagIndices, 0);
+      grow(root);
+      root._splitsLog = splitsLog;
+      return root;
+    }
+
+    function predictSingleTree(treeRoot, x) {
+      let curr = treeRoot;
+      while (curr && !curr.isLeaf) {
+        curr = x <= curr.threshold ? curr.left : curr.right;
+      }
+      return curr ? curr.gamma : 0;
+    }
+
+    function getTreeDepth(node) {
+      if (!node || node.isLeaf) return 0;
+      return 1 + Math.max(getTreeDepth(node.left), getTreeDepth(node.right));
+    }
+
+    function countLeaves(node) {
+      if (!node) return 0;
+      if (node.isLeaf) return 1;
+      return countLeaves(node.left) + countLeaves(node.right);
+    }
+
+    // =========================================================================
+    // 5. ADDITIVE ENSEMBLE PREDICTION & RMSE
+    // =========================================================================
+    function predictGradientBoosting(x, roundsList = state.rounds, initPred = state.initPred) {
+      let sum = initPred;
+      const contributions = [];
+      for (const r of roundsList) {
+        // Only add tree contribution once tree is fitted & added (step 3 of stage)
+        if (!r.tree || !r.addedToEnsemble) continue;
+        const rawGamma = predictSingleTree(r.tree, x);
+        const stepVal = state.params.learning_rate * rawGamma;
+        sum += stepVal;
+        contributions.push({ roundIndex: r.index, rawGamma, stepVal });
+      }
+      return { pred: sum, contributions };
+    }
+
+    function computeRMSEForIndices(indices, preds) {
+      if (!preds || preds.length === 0 || !indices || indices.length === 0) return null;
+      let se = 0;
+      for (const idx of indices) {
+        const diff = preds[idx] - state.points[idx].y;
+        se += diff * diff;
+      }
+      return Math.sqrt(se / indices.length);
+    }
+
+    // =========================================================================
+    // 6. GRADIENT BOOSTING EXECUTION TRACE COMPILER
+    //    3 sub-steps per boosting stage:
+    //      1) RESIDUALS rᵢₘ: Show only pseudo-residual targets rᵢₘ = −∂L/∂F
+    //      2) FIT hₘ(x):    Fit & display the regression tree hₘ(x) on rᵢₘ
+    //      3) ADD ν·hₘ:     Add shrunk tree ν·hₘ(x) to Fₘ(x) and update errors
+    // =========================================================================
+    function readParamsFromUI() {
+      const p = state.params;
+      p.loss = document.getElementById('hpLoss').value;
+      p.learning_rate = parseFloat(document.getElementById('hpLearningRate').value);
+      p.n_estimators = parseInt(document.getElementById('hpNEstimators').value, 10);
+      p.subsample = parseFloat(document.getElementById('hpSubsample').value);
+      p.max_depth = parseInt(document.getElementById('hpMaxDepth').value, 10);
+      p.min_samples_split = parseInt(document.getElementById('hpMinSamplesSplit').value, 10);
+      p.min_samples_leaf = parseInt(document.getElementById('hpMinSamplesLeaf').value, 10);
+
+      const nIterRaw = document.getElementById('hpNIterNoChange').value;
+      p.n_iter_no_change = nIterRaw === 'none' ? null : parseInt(nIterRaw, 10);
+      p.validation_fraction = parseFloat(document.getElementById('hpValidationFraction').value);
+      p.random_state = parseInt(document.getElementById('hpRandomState').value, 10);
+
+      const valLbl = document.getElementById('lblValidationFraction');
+      if (valLbl) {
+        if (p.n_iter_no_change === null) {
+          valLbl.classList.add('opacity-45');
+        } else {
+          valLbl.classList.remove('opacity-45');
+        }
+      }
+    }
+
+    function compileGradientBoostingTrace() {
+      readParamsFromUI();
+      const params = state.params;
+      const N = state.points.length;
+      const ys = state.points.map(p => p.y);
+      const rng = mulberry32(params.random_state);
+
+      const allIndices = state.points.map((_, i) => i);
+      let trainIndices = [...allIndices];
+      let valIndices = [];
+
+      if (params.n_iter_no_change !== null) {
+        const shuffled = [...allIndices];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        const nVal = Math.max(2, Math.round(N * params.validation_fraction));
+        valIndices = shuffled.slice(0, nVal).sort((a, b) => a - b);
+        trainIndices = shuffled.slice(nVal).sort((a, b) => a - b);
+      }
+
+      state.trainIndices = trainIndices;
+      state.valIndices = valIndices;
+      state.valSet = new Set(valIndices);
+      state.earlyStoppedAt = null;
+
+      // Step 0: Initialize F_0(x) on training split only
+      const trainYs = trainIndices.map(idx => ys[idx]);
+      const initPred = computeInitPrediction(trainYs, params.loss);
+      state.initPred = initPred;
+
+      let preds = new Array(N).fill(initPred);
+      let pseudoRes = computePseudoResiduals(ys, preds, params.loss);
+
+      const steps = [];
+      const roundsSoFar = [];
+      const initTrainLoss = computeLossForIndices(trainIndices, ys, preds, params.loss);
+      const initTrainRmse = computeRMSEForIndices(trainIndices, preds);
+      const initValLoss = valIndices.length > 0 ? computeLossForIndices(valIndices, ys, preds, params.loss) : null;
+
+      const initFormulaLabel = params.loss === 'squared_error'
+        ? 'mean(y_train)'
+        : params.loss === 'absolute_error'
+          ? 'median(y_train)'
+          : 'Huber M-est(y_train)';
+
+      const splitNote = params.n_iter_no_change !== null
+        ? ` Split: ${trainIndices.length} train / ${valIndices.length} val (Val Loss = ${initValLoss.toFixed(3)}).`
+        : '';
+
+      steps.push({
+        phase: 'INIT F₀',
+        narrator: `Initialized F₀(x) = ${initFormulaLabel} = ${initPred.toFixed(2)} (Train Loss = ${initTrainLoss.toFixed(3)}, RMSE = ${initTrainRmse.toFixed(2)}).${splitNote}`,
+        rounds: [],
+        preds: [...preds],
+        pseudoRes: [...pseudoRes],
+        activeRoundIdx: null,
+        earlyStoppedAt: null
+      });
+
+      let bestValLoss = initValLoss !== null ? initValLoss : Infinity;
+      let noImproveCount = 0;
+
+      for (let m = 0; m < params.n_estimators; m++) {
+        // Subsample from trainIndices only
+        const kSub = Math.max(2, Math.round(trainIndices.length * params.subsample));
+        const pool = [...trainIndices];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const inBag = pool.slice(0, kSub).sort((a, b) => a - b);
+        const inBagSet = new Set(inBag);
+
+        const resBefore = [...pseudoRes];
+        const predsBefore = [...preds];
+        const tree = buildGBDTRegressionTree(inBag, resBefore, ys, predsBefore, params);
+
+        const rawTreeOutputs = state.points.map(p => predictSingleTree(tree, p.x));
+        const nLeaves = countLeaves(tree);
+        const trainLossBefore = computeLossForIndices(trainIndices, ys, predsBefore, params.loss);
+        const valLossBefore = valIndices.length > 0 ? computeLossForIndices(valIndices, ys, predsBefore, params.loss) : null;
+
+        // -----------------------------------------------------------------
+        // SUB-STEP A: COMPUTE & SHOW ONLY PSEUDO-RESIDUAL ERRORS r_im
+        // -----------------------------------------------------------------
+        const roundErrorsOnly = {
+          index: m,
+          tree,
+          treeFitted: false,       // Tree is NOT shown yet — only residual targets!
+          addedToEnsemble: false,
+          inBagSet,
+          resBefore,
+          predsBefore,
+          rawTreeOutputs,
+          predsAfter: [...predsBefore],
+          resAfter: [...resBefore],
+          nLeaves,
+          trainLossBefore,
+          trainLossAfter: trainLossBefore,
+          valLossBefore,
+          valLossAfter: valLossBefore,
+          valImproved: null,
+          noImproveStreak: noImproveCount
+        };
+
+        steps.push({
+          phase: 'RESIDUALS rᵢₘ',
+          narrator: `Stage ${m + 1}/${params.n_estimators} (Step 1/3): Computed pseudo-residual errors rᵢ,${m + 1} = −∂L/∂F from F_${m}(x) (before fitting tree h_${m + 1}).`,
+          rounds: [...roundsSoFar, roundErrorsOnly],
+          preds: [...predsBefore],
+          pseudoRes: [...resBefore],
+          activeRoundIdx: m,
+          earlyStoppedAt: null
+        });
+
+        // -----------------------------------------------------------------
+        // SUB-STEP B: FIT & DISPLAY WEAK REGRESSION TREE h_m(x) ON r_im
+        // -----------------------------------------------------------------
+        const roundFit = {
+          ...roundErrorsOnly,
+          treeFitted: true,        // Now reveal the fitted tree h_m(x) & its step fit
+          addedToEnsemble: false
+        };
+
+        steps.push({
+          phase: 'FIT hₘ(x)',
+          narrator: `Stage ${m + 1}/${params.n_estimators} (Step 2/3): Fitted ${nLeaves}-leaf CART tree h_${m + 1}(x) to those pseudo-residuals rᵢ,${m + 1}.`,
+          rounds: [...roundsSoFar, roundFit],
+          preds: [...predsBefore],
+          pseudoRes: [...resBefore],
+          activeRoundIdx: m,
+          earlyStoppedAt: null
+        });
+
+        // -----------------------------------------------------------------
+        // SUB-STEP C: SHRINK BY learning_rate AND ADD ν·h_m(x) TO F_m(x)
+        // -----------------------------------------------------------------
+        const predsAfter = predsBefore.map((oldP, i) => oldP + params.learning_rate * rawTreeOutputs[i]);
+        const resAfter = computePseudoResiduals(ys, predsAfter, params.loss);
+        const trainLossAfter = computeLossForIndices(trainIndices, ys, predsAfter, params.loss);
+        const valLossAfter = valIndices.length > 0 ? computeLossForIndices(valIndices, ys, predsAfter, params.loss) : null;
+
+        preds = predsAfter;
+        pseudoRes = resAfter;
+
+        let valImproved = null;
+        let triggeredStop = false;
+
+        if (params.n_iter_no_change !== null && valLossAfter !== null) {
+          if (valLossAfter < bestValLoss - TOL) {
+            bestValLoss = valLossAfter;
+            noImproveCount = 0;
+            valImproved = true;
+          } else {
+            noImproveCount += 1;
+            valImproved = false;
+            if (noImproveCount >= params.n_iter_no_change) {
+              triggeredStop = true;
+            }
+          }
+        }
+
+        const roundUpdated = {
+          ...roundFit,
+          addedToEnsemble: true,
+          predsAfter: [...predsAfter],
+          resAfter: [...resAfter],
+          trainLossAfter,
+          valLossAfter,
+          valImproved,
+          noImproveStreak: noImproveCount
+        };
+        roundsSoFar.push(roundUpdated);
+
+        const newTrainRmse = computeRMSEForIndices(trainIndices, predsAfter);
+        const valMsg = valLossAfter !== null
+          ? ` | Val Loss: ${valLossAfter.toFixed(3)} (${valImproved ? 'best ✓' : `no gain ${noImproveCount}/${params.n_iter_no_change}`})`
+          : '';
+
+        steps.push({
+          phase: 'ADD ν·hₘ',
+          narrator: `Stage ${m + 1}/${params.n_estimators} (Step 3/3): Updated F_${m + 1}(x) = F_${m}(x) + ${params.learning_rate}·h_${m + 1}(x) → Train Loss: ${trainLossAfter.toFixed(3)} (RMSE: ${newTrainRmse.toFixed(2)})${valMsg}.`,
+          rounds: [...roundsSoFar],
+          preds: [...predsAfter],
+          pseudoRes: [...resAfter],
+          activeRoundIdx: m,
+          earlyStoppedAt: triggeredStop ? m + 1 : null
+        });
+
+        if (triggeredStop) {
+          state.earlyStoppedAt = m + 1;
+          break;
+        }
+      }
+
+      state.bestValLoss = bestValLoss;
+      const finalTrainRmse = computeRMSEForIndices(trainIndices, preds);
+      const finalTrainLoss = computeLossForIndices(trainIndices, ys, preds, params.loss);
+      const builtCount = roundsSoFar.length;
+
+      if (state.earlyStoppedAt !== null) {
+        const finalValLoss = computeLossForIndices(valIndices, ys, preds, params.loss);
+        steps.push({
+          phase: 'EARLY STOP',
+          narrator: `Early stopping triggered at stage ${builtCount}/${params.n_estimators} after ${params.n_iter_no_change} stages without validation improvement > ${TOL} (Train Loss: ${finalTrainLoss.toFixed(3)}, Val Loss: ${finalValLoss.toFixed(3)}).`,
+          rounds: [...roundsSoFar],
+          preds: [...preds],
+          pseudoRes: [...pseudoRes],
+          activeRoundIdx: null,
+          earlyStoppedAt: state.earlyStoppedAt
+        });
+      } else {
+        steps.push({
+          phase: 'DONE',
+          narrator: `Gradient Boosting complete (${builtCount} stages): Final F_${builtCount}(x) achieved Train Loss = ${finalTrainLoss.toFixed(3)}, RMSE = ${finalTrainRmse.toFixed(2)}.`,
+          rounds: [...roundsSoFar],
+          preds: [...preds],
+          pseudoRes: [...pseudoRes],
+          activeRoundIdx: null,
+          earlyStoppedAt: null
+        });
+      }
+
+      state.steps = steps;
+      state.stepIndex = 0;
+    }
+
+    function applyStep(index) {
+      if (!state.steps || state.steps.length === 0) return;
+      const clampedIdx = clamp(index, 0, state.steps.length - 1);
+      state.stepIndex = clampedIdx;
+      const step = state.steps[clampedIdx];
+
+      state.rounds = step.rounds;
+      state.currentPreds = step.preds;
+      state.currentPseudoRes = step.pseudoRes;
+      state.activeRoundIdx = step.activeRoundIdx;
+
+      if (state.selectedRoundIdx !== null && state.selectedRoundIdx >= state.rounds.length) {
+        state.selectedRoundIdx = null;
+      }
+
+      const badge = document.getElementById('phaseBadge');
+      badge.textContent = step.phase;
+      const phaseColors = {
+        'INIT F₀': 'bg-slate-800 text-amber-300',
+        'RESIDUALS rᵢₘ': 'bg-purple-950 text-purple-300 border border-purple-700',
+        'FIT hₘ(x)': 'bg-emerald-950 text-emerald-300 border border-emerald-700',
+        'ADD ν·hₘ': 'bg-amber-950 text-amber-300 border border-amber-700',
+        'EARLY STOP': 'bg-rose-950 text-rose-300 border border-rose-700',
+        DONE: 'bg-blue-950 text-blue-300 border border-blue-700'
+      };
+      badge.className = `px-2 py-0.5 rounded font-mono-code font-bold uppercase text-[10px] ${phaseColors[step.phase] || phaseColors['INIT F₀']}`;
+      document.getElementById('stepNarrator').textContent = step.narrator;
+      document.getElementById('stepCounter').textContent = `Step ${clampedIdx + 1} / ${state.steps.length}`;
+
+      const esBadge = document.getElementById('earlyStopBadge');
+      if (step.earlyStoppedAt !== null) {
+        esBadge.textContent = `Stopped @ ${step.earlyStoppedAt}`;
+        esBadge.classList.remove('hidden');
+      } else {
+        esBadge.classList.add('hidden');
+      }
+
+      const valLegend = document.getElementById('valLegendBadge');
+      if (state.valIndices.length > 0) {
+        valLegend.textContent = `Val (${state.valIndices.length})`;
+        valLegend.classList.remove('hidden');
+      } else {
+        valLegend.classList.add('hidden');
+      }
+
+      updateMetricsBar();
+      renderAll();
+
+      if (state.activeRoundIdx !== null) {
+        const activeCard = document.querySelector(`[data-round-card="${state.activeRoundIdx}"]`);
+        if (activeCard) {
+          activeCard.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        }
+      }
+    }
+
+    function updateMetricsBar() {
+      const fittedTreesCount = state.rounds.filter(r => r.treeFitted).length;
+      document.getElementById('builtCountBadge').textContent = `${fittedTreesCount} / ${state.params.n_estimators} Trees`;
+      const rmse = computeRMSEForIndices(state.trainIndices, state.currentPreds);
+      document.getElementById('metricRmse').textContent =
+        rmse !== null ? `Train RMSE: ${rmse.toFixed(2)}` : 'Train RMSE: —';
+      document.getElementById('metricInitPred').textContent = `F₀: ${state.initPred.toFixed(2)}`;
+    }
+
+    // =========================================================================
+    // 7. PLAYBACK CONTROLS
+    // =========================================================================
+    function stopPlayback() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      state.isPlaying = false;
+      document.getElementById('playIcon').textContent = '▶';
+      document.getElementById('playText').textContent = 'Boost & Animate';
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      if (state.steps.length === 0 || state.stepIndex >= state.steps.length - 1) {
+        compileGradientBoostingTrace();
+        applyStep(0);
+      }
+      state.isPlaying = true;
+      document.getElementById('playIcon').textContent = '⏸';
+      document.getElementById('playText').textContent = 'Pause';
+
+      const delay = parseInt(document.getElementById('speedSelect').value, 10) || 280;
+      state.timerId = setInterval(() => {
+        if (!state.isPlaying) return;
+        if (state.stepIndex < state.steps.length - 1) {
+          applyStep(state.stepIndex + 1);
+        } else {
+          stopPlayback();
+        }
+      }, delay);
+    }
+
+    function stepForward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileGradientBoostingTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex < state.steps.length - 1) {
+        applyStep(state.stepIndex + 1);
+      }
+    }
+
+    function stepBackward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileGradientBoostingTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex > 0) {
+        applyStep(state.stepIndex - 1);
+      }
+    }
+
+    function resetEnsemble() {
+      stopPlayback();
+      state.selectedRoundIdx = null;
+      compileGradientBoostingTrace();
+      applyStep(0);
+    }
+
+    // =========================================================================
+    // 8. CENTER PANE: ADDITIVE TREE CARDS (TREE SVG + PSEUDO-RESIDUAL FIT + STRIP)
+    // =========================================================================
+    function renderMiniResidualFitSvg(treeRoot, targetX, round) {
+      const w = 114;
+      const h = 80;
+      const pad = 5;
+      const pw = w - pad * 2;
+      const ph = h - pad * 2;
+
+      const residuals = round.resBefore;
+      const maxAbs = Math.max(1.2, ...residuals.map(Math.abs));
+      const toX = (x) => pad + (x / 10) * pw;
+      const toY = (v) => pad + ph / 2 - (v / maxAbs) * (ph * 0.44);
+      const zeroY = toY(0).toFixed(1);
+
+      const dots = state.points.map((pt, i) => {
+        if (state.valSet.has(i)) return '';
+        const res = residuals[i];
+        const cx = toX(pt.x).toFixed(1);
+        const cy = toY(res).toFixed(1);
+        const inBag = round.inBagSet.has(i);
+        const fill = '#2563eb';
+        return `<circle cx="${cx}" cy="${cy}" r="${inBag ? 2.1 : 1.4}" fill="${fill}" opacity="${inBag ? '0.9' : '0.3'}" />`;
+      }).join('');
+
+      // Only draw fitted tree step curve & query dot once tree is fitted
+      let fittedCurveSvg = '';
+      if (round.treeFitted) {
+        const stepPts = [];
+        for (let i = 0; i <= 50; i++) {
+          const xv = (i / 50) * 10;
+          const yv = predictSingleTree(treeRoot, xv);
+          stepPts.push(`${toX(xv).toFixed(1)},${toY(yv).toFixed(1)}`);
+        }
+        const qx = toX(targetX).toFixed(1);
+        const qy = toY(predictSingleTree(treeRoot, targetX)).toFixed(1);
+        fittedCurveSvg = `
+          <polyline points="${stepPts.join(' ')}" fill="none" stroke="#0f172a" stroke-width="1.6" />
+          <circle cx="${qx}" cy="${qy}" r="2.7" fill="#fbbf24" stroke="#0f172a" stroke-width="1" />
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-[114px] shrink-0 h-20 bg-white rounded-lg border border-slate-200/80 block">
+          <line x1="${pad}" y1="${zeroY}" x2="${w - pad}" y2="${zeroY}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,2" />
+          ${dots}
+          ${fittedCurveSvg}
+        </svg>
+      `;
+    }
+
+    function renderMiniTreeSvg(treeRoot, targetX, round) {
+      // Before tree is fitted (Step 1/3: RESIDUALS r_im), show pending placeholder box next to the residual targets
+      if (!round.treeFitted) {
+        const placeholderBox = `
+          <div class="flex-1 min-w-0 h-20 bg-purple-50/70 rounded-lg border border-dashed border-purple-300 flex flex-col items-center justify-center text-center px-2">
+            <span class="font-mono-code text-[10px] font-bold text-purple-800">Residuals rᵢ,${round.index + 1} ready</span>
+            <span class="text-[9.5px] text-purple-600 mt-0.5">Step → to fit tree h_${round.index + 1}(x)</span>
+          </div>
+        `;
+        return `
+          <div class="flex items-stretch gap-1.5">
+            ${placeholderBox}
+            ${renderMiniResidualFitSvg(treeRoot, targetX, round)}
+          </div>
+        `;
+      }
+
+      const activeNodes = new Set();
+      let curr = treeRoot;
+      while (curr) {
+        activeNodes.add(curr.id);
+        if (curr.isLeaf) break;
+        curr = targetX <= curr.threshold ? curr.left : curr.right;
+      }
+
+      let leafIdx = 0;
+      const nodes = [];
+      const edges = [];
+      const maxD = Math.max(1, getTreeDepth(treeRoot));
+      const w = 152;
+      const h = Math.min(116, Math.max(68, (maxD + 1) * 28));
+
+      function traverse(node) {
+        if (node.isLeaf) {
+          node._x = leafIdx++;
+        } else {
+          traverse(node.left);
+          traverse(node.right);
+          node._x = (node.left._x + node.right._x) / 2;
+        }
+        nodes.push(node);
+      }
+      traverse(treeRoot);
+
+      const totalLeaves = Math.max(1, leafIdx);
+      const padX = 14;
+      const padY = 14;
+      const usableW = w - padX * 2;
+      const usableH = h - padY * 2;
+
+      for (const n of nodes) {
+        n._px = totalLeaves === 1 ? w / 2 : padX + (n._x / (totalLeaves - 1)) * usableW;
+        n._py = padY + (n.depth / maxD) * usableH;
+      }
+
+      for (const n of nodes) {
+        if (!n.isLeaf) {
+          for (const child of [n.left, n.right]) {
+            const onPath = activeNodes.has(n.id) && activeNodes.has(child.id);
+            edges.push(`<line x1="${n._px}" y1="${n._py}" x2="${child._px}" y2="${child._py}" stroke="${onPath ? '#d97706' : '#cbd5e1'}" stroke-width="${onPath ? 2.1 : 1.2}" />`);
+          }
+        }
+      }
+
+      const circles = nodes.map(n => {
+        const onPath = activeNodes.has(n.id);
+        if (n.isLeaf) {
+          const fill = n.gamma >= 0 ? '#059669' : '#e11d48';
+          return `<circle cx="${n._px}" cy="${n._py}" r="${onPath ? 4.8 : 3.6}" fill="${fill}" stroke="${onPath ? '#f59e0b' : '#ffffff'}" stroke-width="${onPath ? 1.8 : 1}" />`;
+        }
+        return `<rect x="${n._px - 3.8}" y="${n._py - 3.8}" width="7.6" height="7.6" rx="1.8" fill="${onPath ? '#fef3c7' : '#ffffff'}" stroke="${onPath ? '#d97706' : '#64748b'}" stroke-width="1.3" />`;
+      }).join('');
+
+      const treeSvg = `
+        <svg viewBox="0 0 ${w} ${h}" class="flex-1 min-w-0 h-20 bg-slate-50/90 rounded-lg border border-slate-200/80 block">
+          ${edges.join('')}
+          ${circles}
+        </svg>
+      `;
+
+      return `
+        <div class="flex items-stretch gap-1.5">
+          ${treeSvg}
+          ${renderMiniResidualFitSvg(treeRoot, targetX, round)}
+        </div>
+      `;
+    }
+
+    function renderResidualStrip(round, isActiveCard) {
+      const currStep = state.steps[state.stepIndex];
+      const isAddingNow = isActiveCard && currStep && currStep.phase === 'ADD ν·hₘ';
+      const isResStepNow = isActiveCard && currStep && currStep.phase === 'RESIDUALS rᵢₘ';
+      const maxRes = Math.max(1.0, ...round.resBefore.map(Math.abs));
+
+      // Before ADD ν·hₘ, show the target pseudo-residuals r_im (resBefore); after ADD, show updated residuals (resAfter)
+      const displayResiduals = round.addedToEnsemble ? round.resAfter : round.resBefore;
+
+      const cells = displayResiduals.map((resVal, idx) => {
+        const isVal = state.valSet.has(idx);
+        const absRatio = Math.abs(resVal) / maxRes;
+        const isPtHovered = state.hoveredPointId === idx;
+        const inBag = round.inBagSet.has(idx);
+
+        if (isVal) {
+          const ringClass = isPtHovered ? 'ring-2 ring-slate-900 scale-115 z-10' : '';
+          return `<span data-point-chip="${idx}" title="Row #${idx} [VALIDATION HOLD-OUT] (x=${state.points[idx].x.toFixed(1)}, y=${state.points[idx].y.toFixed(1)}): error = ${resVal >= 0 ? '+' : ''}${resVal.toFixed(2)}" class="inline-flex items-center justify-center w-[17px] h-[17px] rounded text-[7.5px] font-mono-code font-bold border border-rose-400 bg-rose-50 text-rose-700 cursor-pointer transition-transform ${ringClass}">V</span>`;
+        }
+
+        let bgClass = 'bg-slate-100 text-slate-500 border-slate-200';
+        if (absRatio >= 0.55) {
+          bgClass = resVal >= 0
+            ? 'bg-emerald-600 text-white border-emerald-800 font-bold'
+            : 'bg-rose-600 text-white border-rose-800 font-bold';
+        } else if (absRatio >= 0.22) {
+          bgClass = resVal >= 0
+            ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+            : 'bg-rose-100 text-rose-900 border-rose-300';
+        }
+
+        const label = Math.abs(resVal) >= 1.0 ? resVal.toFixed(0) : (resVal >= 0 ? '+' : '−');
+        const animClass = (isAddingNow || isResStepNow) ? 'grad-pulse-anim' : '';
+        const ringClass = isPtHovered ? 'ring-2 ring-slate-900 scale-115 z-10' : '';
+        const bagOpacity = inBag ? '' : 'opacity-45';
+
+        return `<span data-point-chip="${idx}" title="Row #${idx} [TRAIN] (x=${state.points[idx].x.toFixed(1)}, y=${state.points[idx].y.toFixed(1)}): pseudo-residual rᵢ = ${resVal >= 0 ? '+' : ''}${resVal.toFixed(2)}" class="inline-flex items-center justify-center w-[17px] h-[17px] rounded text-[8px] font-mono-code border cursor-pointer transition-transform ${bgClass} ${ringClass} ${animClass} ${bagOpacity}">${label}</span>`;
+      }).join('');
+
+      const stripHeaderLabel = round.addedToEnsemble
+        ? `Updated rᵢ (n=${state.points.length}):`
+        : `Target rᵢ,${round.index + 1} (n=${state.points.length}):`;
+
+      const valStr = round.valLossAfter !== null
+        ? `<span class="${round.valImproved === null ? 'text-slate-600' : (round.valImproved ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold')}">Val=${round.valLossAfter.toFixed(2)}</span>`
+        : `<strong class="text-emerald-700">RMSE ${computeRMSEForIndices(state.trainIndices, round.predsAfter).toFixed(2)}</strong>`;
+
+      return `
+        <div>
+          <div class="flex items-center justify-between text-[9.5px] text-slate-500 mb-1">
+            <span>${stripHeaderLabel}</span>
+            <span class="font-mono-code text-slate-600">Train=${round.trainLossAfter.toFixed(2)} • ${valStr}</span>
+          </div>
+          <div class="grid grid-cols-12 gap-0.5">
+            ${cells}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEstimatorsPane() {
+      const container = document.getElementById('estimatorsContainer');
+
+      if (state.rounds.length === 0) {
+        const splitSummary = state.params.n_iter_no_change !== null
+          ? `<div class="mt-2.5 text-[11px] font-mono-code text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">Early Stopping ON: n_iter_no_change=${state.params.n_iter_no_change}, validation_fraction=${state.params.validation_fraction} (${state.trainIndices.length} train / ${state.valIndices.length} val)</div>`
+          : '';
+
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-6">
+            <div class="w-12 h-12 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center font-mono-code font-bold text-base mb-3 shadow-sm">
+              GBR
+            </div>
+            <h2 class="text-sm font-bold text-slate-800 mb-1">Initial Prediction F₀(x) = ${state.initPred.toFixed(2)}</h2>
+            <p class="text-xs text-slate-500 max-w-sm leading-relaxed mb-4">
+              Click <strong class="text-emerald-700">Boost &amp; Animate</strong> or <strong class="text-amber-700">Step →</strong> to first compute negative gradients <code class="font-mono-code bg-slate-200 px-1 rounded">rᵢₘ = −∂L/∂F</code> and then fit CART trees <code class="font-mono-code bg-slate-200 px-1 rounded">hₘ(x)</code>.
+            </p>
+            <div class="grid grid-cols-4 gap-2 text-[11px] font-mono-code text-slate-600 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+              <div><span class="text-slate-400 block text-[10px]">Trees</span><strong>${state.params.n_estimators}</strong></div>
+              <div><span class="text-slate-400 block text-[10px]">lr (ν)</span><strong>${state.params.learning_rate}</strong></div>
+              <div><span class="text-slate-400 block text-[10px]">Depth</span><strong>${state.params.max_depth}</strong></div>
+              <div><span class="text-slate-400 block text-[10px]">Subsample</span><strong>${state.params.subsample}</strong></div>
+            </div>
+            ${splitSummary}
+          </div>
+        `;
+        return;
+      }
+
+      const cardsHtml = state.rounds.map((r) => {
+        const isSelected = state.selectedRoundIdx === r.index;
+        const isActive = state.activeRoundIdx === r.index;
+
+        let cardStateClass = 'border-slate-200';
+        if (isSelected) cardStateClass = 'selected-card border-blue-600';
+        else if (isActive) cardStateClass = 'active-card border-amber-500';
+
+        let headerMeta = '';
+        let rightBadge = '';
+        if (!r.treeFitted) {
+          headerMeta = `<span class="text-[10px] font-mono-code text-purple-700 font-semibold truncate">Step 1/3: Pseudo-residuals</span>`;
+          rightBadge = `<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono-code font-bold border bg-purple-100 text-purple-800 border-purple-300">rᵢ,${r.index + 1}</span>`;
+        } else {
+          const qRaw = predictSingleTree(r.tree, state.queryX);
+          const qStep = state.params.learning_rate * qRaw;
+          const stepSign = qStep >= 0 ? '+' : '';
+          const stepBadgeCls = qStep >= 0
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : 'bg-rose-100 text-rose-800 border-rose-200';
+          headerMeta = `<span class="text-[10px] font-mono-code text-slate-500 truncate">${r.nLeaves} leaves • γ=${qRaw >= 0 ? '+' : ''}${qRaw.toFixed(2)}</span>`;
+          rightBadge = `<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono-code font-bold border ${stepBadgeCls}">ν·h=${stepSign}${qStep.toFixed(2)}</span>`;
+        }
+
+        const esBadge = (r.valImproved !== null)
+          ? (r.valImproved
+              ? `<span class="px-1 py-0.5 rounded bg-emerald-600 text-white text-[8.5px] font-mono-code font-bold" title="Validation loss improved">VAL ✓</span>`
+              : `<span class="px-1 py-0.5 rounded bg-rose-600 text-white text-[8.5px] font-mono-code font-bold" title="No validation improvement (${r.noImproveStreak}/${state.params.n_iter_no_change})">WAIT ${r.noImproveStreak}/${state.params.n_iter_no_change}</span>`)
+          : '';
+
+        return `
+          <div data-round-card="${r.index}" class="estimator-card rounded-xl bg-white border-2 ${cardStateClass} p-2.5 shadow-2xs cursor-pointer space-y-2 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono-code text-[10px] font-bold shrink-0">${r.treeFitted ? `h_${r.index + 1}` : `Stage ${r.index + 1}`}</span>
+                ${headerMeta}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${rightBadge}
+                ${esBadge}
+                ${isSelected ? `<span class="px-1 py-0.5 rounded bg-blue-600 text-white text-[8.5px] font-bold">FOCUS</span>` : ''}
+              </div>
+            </div>
+
+            ${renderMiniTreeSvg(r.tree, state.queryX, r)}
+            ${renderResidualStrip(r, isActive)}
+          </div>
+        `;
+      }).join('');
+
+      const topBanner = state.selectedRoundIdx !== null
+        ? `
+          <div class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 text-xs text-blue-900 mb-2.5">
+            <span>Inspecting <strong>Stage ${state.selectedRoundIdx + 1}</strong> in bottom residual panel.</span>
+            <button id="btnClearSolo" type="button" class="px-2 py-0.5 rounded bg-blue-600 text-white font-semibold text-[11px] hover:bg-blue-700 shrink-0 ml-2">Latest Stage</button>
+          </div>
+        `
+        : '';
+
+      container.innerHTML = `
+        ${topBanner}
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. RIGHT PANE VIEW A: DUAL-PANEL CANVAS
+    // =========================================================================
+    function getSplitCanvasMetrics(w, h) {
+      const padL = 48;
+      const padR = 22;
+      const topY0 = 20;
+      const topH = Math.max(80, Math.floor(h * 0.56) - topY0);
+      const gap = 34;
+      const botY0 = topY0 + topH + gap;
+      const botH = Math.max(60, h - botY0 - 36);
+      const plotW = Math.max(60, w - padL - padR);
+
+      return {
+        padL, padR, plotW,
+        topY0, topH,
+        botY0, botH,
+        toPxX: (x) => padL + (x / 10) * plotW,
+        fromPxX: (px) => clamp(((px - padL) / plotW) * 10, 0, 10),
+        toTopY: (y) => topY0 + topH - (y / 10) * topH
+      };
+    }
+
+    function renderAdditiveFitCanvas() {
+      if (state.rightPaneMode !== 'fit') return;
+
+      const container = document.getElementById('plotContainer');
+      const canvas = document.getElementById('gbCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const m = getSplitCanvasMetrics(w, h);
+
+      // TOP PANEL: F_m(x) ADDITIVE FUNCTION & DATA POINTS
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(m.padL, m.topY0, m.plotW, m.topH);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= 10; v += 2) {
+        const gx = m.toPxX(v);
+        const gy = m.toTopY(v);
+        ctx.beginPath(); ctx.moveTo(gx, m.topY0); ctx.lineTo(gx, m.topY0 + m.topH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(m.padL, gy); ctx.lineTo(m.padL + m.plotW, gy); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(m.padL, m.topY0, m.plotW, m.topH);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.padL - 7, m.toTopY(v));
+      }
+
+      ctx.save();
+      ctx.translate(14, m.topY0 + m.topH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 11.5px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('Target y & Fₘ(x)', 0, 0);
+      ctx.restore();
+
+      // True underlying curve (dashed emerald)
+      if (state.showTrueCurve) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(m.padL, m.topY0, m.plotW, m.topH);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(5, 150, 105, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const xv = (i / 160) * 10;
+          const yv = trueTargetFn(state.datasetId, xv);
+          if (i === 0) ctx.moveTo(m.toPxX(xv), m.toTopY(yv));
+          else ctx.lineTo(m.toPxX(xv), m.toTopY(yv));
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Residual arrows (from F_m(x_i) to y_i)
+      const currStep = state.steps[state.stepIndex];
+      const highlightResiduals = currStep && currStep.phase === 'RESIDUALS rᵢₘ';
+      if (state.showResiduals && state.currentPreds.length === state.points.length) {
+        for (let i = 0; i < state.points.length; i++) {
+          const pt = state.points[i];
+          const px = m.toPxX(pt.x);
+          const pyTrue = m.toTopY(pt.y);
+          const pyPred = m.toTopY(clamp(state.currentPreds[i], 0, 10));
+          const res = pt.y - state.currentPreds[i];
+          if (Math.abs(pyTrue - pyPred) < 2) continue;
+
+          ctx.save();
+          ctx.strokeStyle = res >= 0
+            ? (highlightResiduals ? 'rgba(5, 150, 105, 0.95)' : 'rgba(5, 150, 105, 0.7)')
+            : (highlightResiduals ? 'rgba(225, 29, 72, 0.95)' : 'rgba(225, 29, 72, 0.7)');
+          ctx.lineWidth = highlightResiduals ? 2.2 : 1.6;
+          ctx.beginPath();
+          ctx.moveTo(px, pyPred);
+          ctx.lineTo(px, pyTrue);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Additive step curve F_m(x)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(m.padL, m.topY0, m.plotW, m.topH);
+      ctx.clip();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const xv = (i / 240) * 10;
+        const yv = predictGradientBoosting(xv, state.rounds, state.initPred).pred;
+        const px = m.toPxX(xv);
+        const py = m.toTopY(clamp(yv, 0, 10));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Training points (blue circle) vs Validation hold-out points (rose diamond)
+      for (const pt of state.points) {
+        const px = m.toPxX(pt.x);
+        const py = m.toTopY(pt.y);
+        const isHovered = state.hoveredPointId === pt.id;
+        const isVal = state.valSet.has(pt.id);
+
+        ctx.save();
+        if (isVal) {
+          const r = isHovered ? 7.2 : 5.4;
+          ctx.beginPath();
+          ctx.moveTo(px, py - r);
+          ctx.lineTo(px + r, py);
+          ctx.lineTo(px, py + r);
+          ctx.lineTo(px - r, py);
+          ctx.closePath();
+          ctx.fillStyle = '#2563eb';
+          ctx.fill();
+          ctx.lineWidth = isHovered ? 2.4 : 1.5;
+          ctx.strokeStyle = isHovered ? '#fbbf24' : '#ffffff';
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, isHovered ? 6.5 : 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#2563eb';
+          ctx.fill();
+          ctx.lineWidth = isHovered ? 2.4 : 1.5;
+          ctx.strokeStyle = isHovered ? '#fbbf24' : '#ffffff';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // BOTTOM PANEL: PSEUDO-RESIDUAL TARGETS r_im AND (ONCE FITTED) TREE h_m(x)
+      const inspectRound = (state.selectedRoundIdx !== null && state.rounds[state.selectedRoundIdx])
+        ? state.rounds[state.selectedRoundIdx]
+        : (state.rounds.length > 0 ? state.rounds[state.rounds.length - 1] : null);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(m.padL, m.botY0, m.plotW, m.botH);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(m.padL, m.botY0, m.plotW, m.botH);
+
+      const residualsToPlot = inspectRound
+        ? inspectRound.resBefore
+        : state.currentPseudoRes;
+      const maxAbsRes = Math.max(1.5, ...residualsToPlot.map(Math.abs));
+      const toBotY = (v) => m.botY0 + m.botH / 2 - (v / maxAbsRes) * (m.botH * 0.42);
+      const zeroY = toBotY(0);
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(m.padL, zeroY);
+      ctx.lineTo(m.padL + m.plotW, zeroY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+${maxAbsRes.toFixed(1)}`, m.padL - 7, toBotY(maxAbsRes));
+      ctx.fillText('0', m.padL - 7, zeroY);
+      ctx.fillText(`-${maxAbsRes.toFixed(1)}`, m.padL - 7, toBotY(-maxAbsRes));
+
+      ctx.save();
+      ctx.translate(14, m.botY0 + m.botH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 11px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const botAxisLabel = inspectRound
+        ? (inspectRound.treeFitted ? `Tree h_${inspectRound.index + 1}(x)` : `Target rᵢ,${inspectRound.index + 1}`)
+        : 'Residuals rᵢ';
+      ctx.fillText(botAxisLabel, 0, 0);
+      ctx.restore();
+
+      // Plot training pseudo-residual targets (r_im)
+      for (let i = 0; i < state.points.length; i++) {
+        if (state.valSet.has(i)) continue;
+        const pt = state.points[i];
+        const res = residualsToPlot[i];
+        const px = m.toPxX(pt.x);
+        const py = toBotY(res);
+        const inBag = !inspectRound || inspectRound.inBagSet.has(i);
+        const isHovered = state.hoveredPointId === i;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, isHovered ? 5.8 : (highlightResiduals ? 4.8 : 4.0), 0, Math.PI * 2);
+        ctx.fillStyle = '#2563eb';
+        ctx.globalAlpha = inBag ? 0.95 : 0.3;
+        ctx.fill();
+        ctx.lineWidth = isHovered ? 2 : 1.1;
+        ctx.strokeStyle = isHovered ? '#fbbf24' : '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Plot fitted tree step function h_m(x) ONLY once treeFitted is true
+      if (inspectRound && inspectRound.treeFitted) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(m.padL, m.botY0, m.plotW, m.botH);
+        ctx.clip();
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        for (let i = 0; i <= 240; i++) {
+          const xv = (i / 240) * 10;
+          const yv = predictSingleTree(inspectRound.tree, xv);
+          const px = m.toPxX(xv);
+          const py = toBotY(yv);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (inspectRound && !inspectRound.treeFitted) {
+        // Subtle banner inside bottom plot indicating residuals are ready before tree fit
+        ctx.save();
+        ctx.fillStyle = 'rgba(107, 33, 168, 0.88)';
+        ctx.font = '600 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`Pseudo-residuals rᵢ,${inspectRound.index + 1} computed (tree h_${inspectRound.index + 1} not fitted yet)`, m.padL + 10, m.botY0 + 8);
+        ctx.restore();
+      }
+
+      // Shared X-axis ticks & label
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.toPxX(v), m.botY0 + m.botH + 5);
+      }
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 11.5px "Inter", sans-serif';
+      ctx.fillText('Feature X', m.padL + m.plotW / 2, h - 16);
+
+      // Query vertical crosshair x* across both panels
+      const qx = m.toPxX(state.queryX);
+      const qPred = predictGradientBoosting(state.queryX, state.rounds, state.initPred).pred;
+      const qPy = m.toTopY(clamp(qPred, 0, 10));
+
+      ctx.save();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(qx, m.topY0);
+      ctx.lineTo(qx, m.botY0 + m.botH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(qx, qPy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('x*', qx + 8, qPy - 4);
+      ctx.restore();
+
+      ctx.restore();
+      updateVoteHud();
+    }
+
+    function updateVoteHud() {
+      document.getElementById('hudQueryCoords').textContent = `x* = ${state.queryX.toFixed(2)}`;
+      const detailsEl = document.getElementById('hudVoteDetails');
+
+      const res = predictGradientBoosting(state.queryX, state.rounds, state.initPred);
+      const terms = res.contributions
+        .slice(-4)
+        .map(c => `${c.stepVal >= 0 ? '+' : ''}${c.stepVal.toFixed(2)}`)
+        .join(' ');
+      const prefix = res.contributions.length > 4 ? '… ' : '';
+
+      detailsEl.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300">Fₘ(x*):</span>
+          <span class="font-mono-code font-bold text-amber-300 text-xs">${res.pred.toFixed(2)}</span>
+        </div>
+        <div class="text-[10px] font-mono-code text-slate-300 truncate">
+          F₀(${state.initPred.toFixed(2)}) ${prefix}${terms}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. RIGHT PANE VIEW B: PSEUDO-RESIDUALS r_im & TERMINAL LEAF VALUES TABLE
+    // =========================================================================
+    function renderResidualsPane() {
+      const container = document.getElementById('residualsView');
+      if (state.rightPaneMode !== 'residuals') return;
+
+      const inspectRound = (state.selectedRoundIdx !== null && state.rounds[state.selectedRoundIdx])
+        ? state.rounds[state.selectedRoundIdx]
+        : (state.rounds.length > 0 ? state.rounds[state.rounds.length - 1] : null);
+
+      const lossFormulaMap = {
+        squared_error: {
+          title: 'rᵢₘ = yᵢ − Fₘ₋₁(xᵢ)',
+          sub: 'Loss = ½(y − F)² • Leaf γⱼₘ = mean(yᵢ − Fₘ₋₁(xᵢ))'
+        },
+        absolute_error: {
+          title: 'rᵢₘ = sign(yᵢ − Fₘ₋₁(xᵢ))',
+          sub: 'Loss = |y − F| • Leaf γⱼₘ = median(yᵢ − Fₘ₋₁(xᵢ))'
+        },
+        huber: {
+          title: 'rᵢₘ = clip(yᵢ − Fₘ₋₁(xᵢ), −δ, +δ)',
+          sub: 'Huber Loss (α=0.9) • Leaf γⱼₘ = Huber M-estimator'
+        }
+      };
+      const lf = lossFormulaMap[state.params.loss] || lossFormulaMap.squared_error;
+
+      const roundChipsHtml = state.rounds.map(r => {
+        const isSel = state.selectedRoundIdx === r.index;
+        const cls = isSel ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-800 text-slate-200 hover:bg-slate-700';
+        return `<button data-select-round="${r.index}" type="button" class="px-2 py-0.5 rounded font-mono-code text-[10px] ${cls}">${r.treeFitted ? `h_${r.index + 1}` : `r_${r.index + 1}`}</button>`;
+      }).join('');
+
+      const rowsHtml = state.points.map((pt, i) => {
+        const isVal = state.valSet.has(i);
+        const predVal = state.currentPreds[i];
+        const resVal = state.currentPseudoRes[i];
+        const showTreeStep = inspectRound && inspectRound.treeFitted;
+        const leafStep = showTreeStep ? state.params.learning_rate * inspectRound.rawTreeOutputs[i] : 0;
+        const resClass = resVal >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold';
+        const splitBadge = isVal
+          ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono-code text-[9.5px] font-bold">VAL</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-mono-code text-[9.5px] font-semibold">TRAIN</span>`;
+
+        return `
+          <tr class="border-b border-slate-200/80 ${isVal ? 'bg-rose-50/40' : 'hover:bg-slate-100/80'} transition-colors">
+            <td class="py-1.5 px-2.5 font-mono-code">#${i}</td>
+            <td class="py-1.5 px-2">${splitBadge}</td>
+            <td class="py-1.5 px-2 font-mono-code text-slate-600">${pt.x.toFixed(2)}</td>
+            <td class="py-1.5 px-2 font-mono-code font-semibold text-blue-700">${pt.y.toFixed(2)}</td>
+            <td class="py-1.5 px-2 font-mono-code font-bold text-slate-900">${predVal.toFixed(2)}</td>
+            <td class="py-1.5 px-2 font-mono-code ${resClass}">${resVal >= 0 ? '+' : ''}${resVal.toFixed(2)}</td>
+            <td class="py-1.5 px-2.5 font-mono-code text-purple-700">${showTreeStep ? (leafStep >= 0 ? '+' : '') + leafStep.toFixed(2) : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="p-3.5 space-y-3">
+          <div class="rounded-xl bg-slate-900 text-slate-100 p-3.5 border border-slate-700 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="font-mono-code text-xs font-bold text-purple-300 block">${lf.title}</span>
+                <span class="text-[11px] text-slate-400">${lf.sub}</span>
+              </div>
+              <div class="text-right font-mono-code">
+                <span class="text-sm font-extrabold text-amber-300">F₀ = ${state.initPred.toFixed(2)}</span>
+                <span class="text-[11px] text-slate-400 block">ν = ${state.params.learning_rate}</span>
+              </div>
+            </div>
+            ${state.rounds.length > 0 ? `<div class="flex flex-wrap gap-1 pt-1">${roundChipsHtml}</div>` : ''}
+          </div>
+
+          <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
+            <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-800">
+              Current Predictions &amp; Pseudo-Residuals (n=24)
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-2.5">Row</th>
+                    <th class="py-1.5 px-2">Split</th>
+                    <th class="py-1.5 px-2">X</th>
+                    <th class="py-1.5 px-2">y</th>
+                    <th class="py-1.5 px-2">Fₘ(x)</th>
+                    <th class="py-1.5 px-2">rᵢₘ</th>
+                    <th class="py-1.5 px-2.5">ν·hₘ(x)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. RIGHT PANE VIEW C: TRAINING & VALIDATION LOSS CURVE + EARLY STOPPING
+    // =========================================================================
+    function renderLossPane() {
+      const container = document.getElementById('lossView');
+      if (state.rightPaneMode !== 'loss') return;
+
+      const ys = state.points.map(p => p.y);
+      const initPreds = new Array(ys.length).fill(state.initPred);
+      const initTrainLoss = computeLossForIndices(state.trainIndices, ys, initPreds, state.params.loss);
+      const hasVal = state.valIndices.length > 0;
+      const initValLoss = hasVal ? computeLossForIndices(state.valIndices, ys, initPreds, state.params.loss) : null;
+
+      const completedRounds = state.rounds.filter(r => r.addedToEnsemble);
+
+      if (completedRounds.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 flex flex-col items-center justify-center text-center h-full">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-mono-code font-bold text-sm mb-2.5 border border-amber-300">Loss</div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Training &amp; Validation Loss</h3>
+            <p class="text-xs text-slate-500 max-w-xs">
+              Complete a boosting stage update (<code class="font-mono-code bg-slate-200 px-1 rounded">ADD ν·hₘ</code>) to plot <code class="font-mono-code bg-slate-200 px-1 rounded">train_score_</code> and early stopping (<code class="font-mono-code bg-slate-200 px-1 rounded">n_iter_no_change</code>).
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const trainSeries = [initTrainLoss, ...completedRounds.map(r => r.trainLossAfter)];
+      const valSeries = hasVal ? [initValLoss, ...completedRounds.map(r => r.valLossAfter)] : [];
+      const maxL = Math.max(0.5, ...trainSeries, ...valSeries);
+
+      const svgW = 460;
+      const svgH = 148;
+      const pL = 42, pR = 16, pT = 16, pB = 24;
+      const pw = svgW - pL - pR;
+      const ph = svgH - pT - pB;
+
+      const makePts = (arr) => arr.map((val, idx) => {
+        const x = pL + (arr.length === 1 ? pw / 2 : (idx / (arr.length - 1)) * pw);
+        const y = pT + ph - (val / maxL) * ph;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      const trainPtsStr = makePts(trainSeries);
+      const valPtsStr = hasVal ? makePts(valSeries) : '';
+
+      const trainCirclesSvg = trainSeries.map((val, idx) => {
+        const x = pL + (trainSeries.length === 1 ? pw / 2 : (idx / (trainSeries.length - 1)) * pw);
+        const y = pT + ph - (val / maxL) * ph;
+        const isSel = idx > 0 && state.selectedRoundIdx === idx - 1;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isSel ? 5 : 3.4}" fill="${isSel ? '#2563eb' : '#d97706'}" stroke="#ffffff" stroke-width="1.3" />`;
+      }).join('');
+
+      const valCirclesSvg = hasVal ? valSeries.map((val, idx) => {
+        const x = pL + (valSeries.length === 1 ? pw / 2 : (idx / (valSeries.length - 1)) * pw);
+        const y = pT + ph - (val / maxL) * ph;
+        const isSel = idx > 0 && state.selectedRoundIdx === idx - 1;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isSel ? 5 : 3.4}" fill="#e11d48" stroke="#ffffff" stroke-width="1.3" />`;
+      }).join('') : '';
+
+      const stageRowsHtml = completedRounds.map(r => {
+        const isCurrent = state.selectedRoundIdx === r.index;
+        const rowBg = isCurrent ? 'bg-amber-100/80 font-semibold' : 'hover:bg-slate-100/80';
+        const rmseAfter = computeRMSEForIndices(state.trainIndices, r.predsAfter);
+
+        const valCell = hasVal
+          ? `<td class="py-1.5 px-2.5 font-mono-code font-bold ${r.valImproved ? 'text-emerald-700' : 'text-rose-700'}">${r.valLossAfter.toFixed(3)}</td>`
+          : `<td class="py-1.5 px-2.5 font-mono-code text-slate-400">—</td>`;
+
+        const statusCell = hasVal
+          ? (r.valImproved
+              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono-code text-[9.5px] font-bold">Improved ✓</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono-code text-[9.5px] font-bold">No gain (${r.noImproveStreak}/${state.params.n_iter_no_change})</span>`)
+          : `<span class="font-mono-code text-slate-500">${rmseAfter.toFixed(2)}</span>`;
+
+        return `
+          <tr data-loss-round="${r.index}" class="border-b border-slate-200/80 cursor-pointer transition-colors ${rowBg}">
+            <td class="py-1.5 px-3 font-mono-code font-bold text-slate-800">Stage ${r.index + 1}</td>
+            <td class="py-1.5 px-2 font-mono-code text-slate-700">${r.nLeaves}</td>
+            <td class="py-1.5 px-2.5 font-mono-code font-bold text-amber-800">${r.trainLossAfter.toFixed(3)}</td>
+            ${valCell}
+            <td class="py-1.5 px-3">${statusCell}</td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="p-3.5 space-y-3">
+          <!-- 1. Loss Curve Card -->
+          <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-900">Loss Curve (loss='${state.params.loss}')</span>
+              <div class="flex items-center gap-3 text-[10.5px] font-mono-code">
+                <span class="inline-flex items-center gap-1 text-amber-800 font-bold"><span class="w-2.5 h-0.5 bg-amber-600"></span>Train (${state.trainIndices.length})</span>
+                ${hasVal ? `<span class="inline-flex items-center gap-1 text-rose-700 font-bold"><span class="w-2.5 h-0.5 bg-rose-600"></span>Val (${state.valIndices.length})</span>` : ''}
+              </div>
+            </div>
+            <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-36 bg-slate-50 rounded-lg border border-slate-200/80 block">
+              <line x1="${pL}" y1="${pT + ph}" x2="${svgW - pR}" y2="${pT + ph}" stroke="#94a3b8" stroke-width="1.2" />
+              <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT + ph}" stroke="#94a3b8" stroke-width="1.2" />
+              <text x="${pL - 6}" y="${pT + 4}" text-anchor="end" font-size="9.5" font-family="JetBrains Mono" fill="#64748b">${maxL.toFixed(1)}</text>
+              <text x="${pL - 6}" y="${pT + ph}" text-anchor="end" font-size="9.5" font-family="JetBrains Mono" fill="#64748b">0.0</text>
+              <text x="${pL}" y="${svgH - 6}" text-anchor="start" font-size="9.5" font-family="JetBrains Mono" fill="#64748b">F₀</text>
+              <text x="${svgW - pR}" y="${svgH - 6}" text-anchor="end" font-size="9.5" font-family="JetBrains Mono" fill="#64748b">Stage ${completedRounds.length}</text>
+              <polyline points="${trainPtsStr}" fill="none" stroke="#d97706" stroke-width="2.4" />
+              ${hasVal ? `<polyline points="${valPtsStr}" fill="none" stroke="#e11d48" stroke-width="2.4" stroke-dasharray="4,2" />` : ''}
+              ${trainCirclesSvg}
+              ${valCirclesSvg}
+            </svg>
+          </div>
+
+          <!-- 2. Stage-by-Stage Table -->
+          <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
+            <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-800 flex items-center justify-between">
+              <span>Stage-Wise Train &amp; Validation Loss</span>
+              <span class="font-mono-code text-[10px] text-slate-500">tol = 1e-4</span>
+            </div>
+            <div class="overflow-x-auto max-h-56 overflow-y-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-3">Stage</th>
+                    <th class="py-1.5 px-2">Leaves</th>
+                    <th class="py-1.5 px-2.5">Train Loss</th>
+                    <th class="py-1.5 px-2.5">Val Loss</th>
+                    <th class="py-1.5 px-3">${hasVal ? 'Early Stop' : 'Train RMSE'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${stageRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. UI SYNCHRONIZATION & EVENT HANDLERS
+    // =========================================================================
+    function setRightPaneMode(mode) {
+      state.rightPaneMode = mode;
+      const btnFit = document.getElementById('btnModeFit');
+      const btnRes = document.getElementById('btnModeResiduals');
+      const btnLoss = document.getElementById('btnModeLoss');
+      const fitView = document.getElementById('fitView');
+      const resView = document.getElementById('residualsView');
+      const lossView = document.getElementById('lossView');
+
+      const inactiveCls = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1';
+      btnFit.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900';
+      btnRes.className = inactiveCls;
+      btnLoss.className = inactiveCls;
+
+      fitView.classList.add('hidden');
+      resView.classList.add('hidden');
+      lossView.classList.add('hidden');
+
+      if (mode === 'residuals') {
+        btnRes.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-purple-600 text-white shadow-xs flex items-center gap-1';
+        resView.classList.remove('hidden');
+      } else if (mode === 'loss') {
+        btnLoss.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-amber-500 text-slate-950 shadow-xs flex items-center gap-1';
+        lossView.classList.remove('hidden');
+      } else {
+        btnFit.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs';
+        fitView.classList.remove('hidden');
+      }
+      renderAll();
+    }
+
+    function renderAll() {
+      renderEstimatorsPane();
+      if (state.rightPaneMode === 'fit') {
+        renderAdditiveFitCanvas();
+      } else if (state.rightPaneMode === 'residuals') {
+        renderResidualsPane();
+      } else {
+        renderLossPane();
+      }
+    }
+
+    function loadDataset(id, seedNum = null) {
+      state.datasetId = id;
+      if (seedNum !== null) state.datasetDrawCount = seedNum;
+      const sel = document.getElementById('sampleSeedSelect');
+      if (sel) sel.value = String(state.datasetDrawCount);
+      const gen = DATASETS[id] || DATASETS.sine_wave;
+      state.points = gen(state.datasetDrawCount);
+      state.hoveredPointId = null;
+      resetEnsemble();
+    }
+
+    function setupEvents() {
+      document.getElementById('datasetSelect').addEventListener('change', (e) => {
+        loadDataset(e.target.value, state.datasetDrawCount);
+      });
+
+      document.getElementById('sampleSeedSelect').addEventListener('change', (e) => {
+        loadDataset(state.datasetId, parseInt(e.target.value, 10) || 1);
+      });
+
+      document.getElementById('btnModeFit').addEventListener('click', () => setRightPaneMode('fit'));
+      document.getElementById('btnModeResiduals').addEventListener('click', () => setRightPaneMode('residuals'));
+      document.getElementById('btnModeLoss').addEventListener('click', () => setRightPaneMode('loss'));
+      document.getElementById('metricInitPred').addEventListener('click', () => setRightPaneMode('residuals'));
+
+      document.getElementById('chkShowResiduals').addEventListener('change', (e) => {
+        state.showResiduals = e.target.checked;
+        renderAll();
+      });
+
+      document.getElementById('btnPlay').addEventListener('click', () => togglePlayback());
+      document.getElementById('btnBack').addEventListener('click', () => stepBackward());
+      document.getElementById('btnStep').addEventListener('click', () => stepForward());
+      document.getElementById('btnReset').addEventListener('click', () => resetEnsemble());
+
+      document.getElementById('speedSelect').addEventListener('change', () => {
+        if (state.isPlaying) {
+          stopPlayback();
+          togglePlayback();
+        }
+      });
+
+      const hpIds = [
+        'hpLoss', 'hpLearningRate', 'hpNEstimators', 'hpSubsample',
+        'hpMaxDepth', 'hpMinSamplesSplit', 'hpMinSamplesLeaf',
+        'hpNIterNoChange', 'hpValidationFraction', 'hpRandomState'
+      ];
+      for (const id of hpIds) {
+        document.getElementById(id).addEventListener('change', () => resetEnsemble());
+      }
+
+      const estContainer = document.getElementById('estimatorsContainer');
+      estContainer.addEventListener('click', (e) => {
+        if (e.target.id === 'btnClearSolo') {
+          state.selectedRoundIdx = null;
+          renderAll();
+          return;
+        }
+        const chip = e.target.closest('[data-point-chip]');
+        if (chip) {
+          state.hoveredPointId = Number(chip.dataset.pointChip);
+          setRightPaneMode('residuals');
+          return;
+        }
+        const card = e.target.closest('[data-round-card]');
+        if (card) {
+          const idx = Number(card.dataset.roundCard);
+          state.selectedRoundIdx = state.selectedRoundIdx === idx ? null : idx;
+          renderAll();
+        }
+      });
+
+      estContainer.addEventListener('mouseover', (e) => {
+        const chip = e.target.closest('[data-point-chip]');
+        const newId = chip ? Number(chip.dataset.pointChip) : null;
+        if (state.hoveredPointId !== newId) {
+          state.hoveredPointId = newId;
+          if (state.rightPaneMode === 'fit') renderAdditiveFitCanvas();
+        }
+      });
+
+      estContainer.addEventListener('mouseleave', () => {
+        if (state.hoveredPointId !== null) {
+          state.hoveredPointId = null;
+          if (state.rightPaneMode === 'fit') renderAdditiveFitCanvas();
+        }
+      });
+
+      document.getElementById('residualsView').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-round]');
+        if (btn) {
+          const idx = Number(btn.dataset.selectRound);
+          state.selectedRoundIdx = state.selectedRoundIdx === idx ? null : idx;
+          renderAll();
+        }
+      });
+
+      document.getElementById('lossView').addEventListener('click', (e) => {
+        const tr = e.target.closest('[data-loss-round]');
+        if (tr) {
+          state.selectedRoundIdx = Number(tr.dataset.lossRound);
+          renderAll();
+        }
+      });
+
+      const gbCanvas = document.getElementById('gbCanvas');
+      gbCanvas.addEventListener('click', (e) => {
+        const rect = gbCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const m = getSplitCanvasMetrics(rect.width, rect.height);
+        if (mx < m.padL || mx > m.padL + m.plotW) return;
+
+        state.queryX = round2(m.fromPxX(mx));
+        renderAll();
+      });
+
+      gbCanvas.addEventListener('mousemove', (e) => {
+        const rect = gbCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const m = getSplitCanvasMetrics(rect.width, rect.height);
+
+        if (mx < m.padL || mx > m.padL + m.plotW) {
+          if (state.hoveredPointId !== null) {
+            state.hoveredPointId = null;
+            renderEstimatorsPane();
+            renderAdditiveFitCanvas();
+          }
+          return;
+        }
+
+        let nearestId = null;
+        let minDist = 14;
+        for (const p of state.points) {
+          const px = m.toPxX(p.x);
+          const py = m.toTopY(p.y);
+          const d = Math.hypot(mx - px, my - py);
+          if (d < minDist) {
+            minDist = d;
+            nearestId = p.id;
+          }
+        }
+
+        if (state.hoveredPointId !== nearestId) {
+          state.hoveredPointId = nearestId;
+          renderEstimatorsPane();
+          renderAdditiveFitCanvas();
+        }
+      });
+
+      gbCanvas.addEventListener('mouseleave', () => {
+        if (state.hoveredPointId !== null) {
+          state.hoveredPointId = null;
+          renderEstimatorsPane();
+          renderAdditiveFitCanvas();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.rightPaneMode === 'fit') renderAdditiveFitCanvas();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupEvents();
+      loadDataset('sine_wave');
+    });
+  </script>
+</body>
+</html>

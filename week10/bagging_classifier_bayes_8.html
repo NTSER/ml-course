@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sklearn.ensemble.BaggingClassifier Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    .canvas-dot-bg {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .estimator-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+    .estimator-card:hover {
+      transform: translateY(-2px);
+    }
+    .estimator-card.active-card {
+      border-color: #d97706 !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25), 0 10px 20px -4px rgba(15, 23, 42, 0.12) !important;
+    }
+    .estimator-card.selected-card {
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22), 0 10px 20px -4px rgba(15, 23, 42, 0.12) !important;
+    }
+    .estimator-card.oob-eligible-card {
+      border-color: #9333ea !important;
+      box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.18) !important;
+    }
+    .estimator-card.inbag-excluded-card {
+      opacity: 0.42;
+      filter: grayscale(0.35);
+    }
+    @keyframes popDraw {
+      0% { transform: scale(0.45) translateY(-6px); opacity: 0; }
+      70% { transform: scale(1.16) translateY(0); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes scanPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    }
+    .draw-chip-anim {
+      animation: popDraw 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .sampling-stage-pulse {
+      animation: scanPulse 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- TOP LECTURE CONTROL BAR -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200 shadow-xs z-40 shrink-0">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shadow-xs font-mono-code font-bold text-sm">
+        BC
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight font-mono-code">sklearn.ensemble.BaggingClassifier</h1>
+
+      </div>
+    </div>
+
+    <!-- Dataset Selector & 5-Seed Sample Selector -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
+        <label for="datasetSelect" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dataset (n=24):</label>
+        <select id="datasetSelect" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer pr-1">
+          <option value="clean_wave" selected>Clean Smooth Wave</option>
+          <option value="clean_diagonal">Clean Diagonal Boundary</option>
+          <option value="clean_circle">Clean Concentric Circle</option>
+          <option value="moons_outlier">Two Moons + Outliers (OOB Demo)</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1.5 bg-indigo-50/80 border border-indigo-200 rounded-lg px-2.5 py-1" title="Select one of 5 reproducible random sample draws from the true relationship f*(x)">
+        <label for="sampleSeedSelect" class="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">Sample Seed:</label>
+        <select id="sampleSeedSelect" class="text-xs font-mono-code font-bold text-indigo-950 bg-transparent outline-none cursor-pointer pr-0.5">
+          <option value="1" selected>1 (Default)</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnPlay" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-xs">
+        <span id="playIcon">▶</span>
+        <span id="playText">Fit &amp; Animate</span>
+      </button>
+      <button id="btnBack" type="button" title="Step backward one ensemble stage" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        ← Back
+      </button>
+      <button id="btnStep" type="button" title="Advance one ensemble stage" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors">
+        Step →
+      </button>
+      <button id="btnReset" type="button" title="Reset ensemble to unfitted state" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors">
+        Reset
+      </button>
+      <select id="speedSelect" title="Animation Step Speed" class="px-2 py-1.5 text-xs font-mono-code font-semibold rounded-lg bg-slate-50 border border-slate-200 text-slate-700 outline-none cursor-pointer">
+        <option value="550">Slow (0.55s)</option>
+        <option value="220" selected>Normal</option>
+        <option value="65">Fast</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- LIVE STEP NARRATOR BAR -->
+  <section class="bg-slate-900 text-slate-100 border-b border-slate-700 px-4 py-1.5 z-30 shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex items-center gap-2">
+        <span id="phaseBadge" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-mono-code font-bold uppercase text-[10px]">READY</span>
+        <span id="stepNarrator" class="text-slate-200 font-medium">Configure hyperparameters on the left and click <strong class="text-emerald-400">Fit &amp; Animate</strong> (or <strong class="text-amber-300">Step →</strong>) to sample subsets and grow trees.</span>
+      </div>
+      <span id="stepCounter" class="font-mono-code text-slate-400">Step 0 / 0</span>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE: VERTICAL HYPERPARAMETERS SIDEBAR + ENSEMBLE FOREST + DECISION BOUNDARY / OOB EVALUATOR -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 w-full overflow-hidden">
+
+    <!-- LEFT SIDEBAR: VERTICAL HYPERPARAMETERS PANEL -->
+    <aside class="w-full lg:w-[300px] xl:w-[325px] shrink-0 bg-slate-900 text-slate-100 border-b lg:border-b-0 lg:border-r border-slate-700 flex flex-col max-h-52 lg:max-h-none overflow-y-auto z-20">
+      <div class="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between sticky top-0 bg-slate-900/95 backdrop-blur-xs z-10">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Hyperparameters</span>
+        <span class="text-[10px] font-mono-code text-slate-400">scikit-learn API</span>
+      </div>
+
+      <div class="p-3 font-mono-code text-xs space-y-1.5 flex-1">
+        <div class="text-amber-400 font-bold text-[12px]">BaggingClassifier(</div>
+
+        <div class="pl-2.5 space-y-1.5">
+          <!-- 1. FIRST PARAMETER: estimator = DecisionTreeClassifier(...) -->
+          <div class="rounded-lg bg-slate-800/75 border border-sky-500/40 p-2 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-sky-300 font-bold text-[11px]">estimator=DecisionTreeClassifier(</span>
+            </div>
+
+            <div class="pl-2.5 space-y-1 border-l border-sky-500/30">
+              <!-- criterion -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The function to measure the quality of a split ('gini', 'entropy', 'log_loss').">
+                <span class="text-slate-300 text-[10.5px]">criterion=</span>
+                <select id="dtCriterion" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="gini" selected class="bg-slate-900">'gini'</option>
+                  <option value="entropy" class="bg-slate-900">'entropy'</option>
+                  <option value="log_loss" class="bg-slate-900">'log_loss'</option>
+                </select>
+              </label>
+
+              <!-- splitter -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The strategy used to choose the split at each node ('best' or 'random').">
+                <span class="text-slate-300 text-[10.5px]">splitter=</span>
+                <select id="dtSplitter" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="best" selected class="bg-slate-900">'best'</option>
+                  <option value="random" class="bg-slate-900">'random'</option>
+                </select>
+              </label>
+
+              <!-- max_depth -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The maximum depth of each base decision tree.">
+                <span class="text-slate-300 text-[10.5px]">max_depth=</span>
+                <select id="dtMaxDepth" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="None" selected class="bg-slate-900">None</option>
+                  <option value="1" class="bg-slate-900">1</option>
+                  <option value="2" class="bg-slate-900">2</option>
+                  <option value="3" class="bg-slate-900">3</option>
+                  <option value="4" class="bg-slate-900">4</option>
+                </select>
+              </label>
+
+              <!-- min_samples_split -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The minimum number of samples required to split an internal node.">
+                <span class="text-slate-300 text-[10.5px]">min_samples_split=</span>
+                <select id="dtMinSamplesSplit" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="2" selected class="bg-slate-900">2</option>
+                  <option value="4" class="bg-slate-900">4</option>
+                  <option value="6" class="bg-slate-900">6</option>
+                  <option value="10" class="bg-slate-900">10</option>
+                </select>
+              </label>
+
+              <!-- min_samples_leaf -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The minimum number of samples required to be at a leaf node.">
+                <span class="text-slate-300 text-[10.5px]">min_samples_leaf=</span>
+                <select id="dtMinSamplesLeaf" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="1" selected class="bg-slate-900">1</option>
+                  <option value="2" class="bg-slate-900">2</option>
+                  <option value="3" class="bg-slate-900">3</option>
+                  <option value="5" class="bg-slate-900">5</option>
+                </select>
+              </label>
+
+              <!-- max_features (tree level) -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="The number of features to consider when looking for the best split at each node.">
+                <span class="text-slate-300 text-[10.5px]">max_features=</span>
+                <select id="dtMaxFeatures" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="None" selected class="bg-slate-900">None</option>
+                  <option value="1" class="bg-slate-900">1 ('sqrt')</option>
+                </select>
+              </label>
+
+              <!-- max_leaf_nodes -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="Grow a tree with max_leaf_nodes in best-first fashion.">
+                <span class="text-slate-300 text-[10.5px]">max_leaf_nodes=</span>
+                <select id="dtMaxLeafNodes" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="None" selected class="bg-slate-900">None</option>
+                  <option value="2" class="bg-slate-900">2</option>
+                  <option value="3" class="bg-slate-900">3</option>
+                  <option value="4" class="bg-slate-900">4</option>
+                  <option value="6" class="bg-slate-900">6</option>
+                </select>
+              </label>
+
+              <!-- ccp_alpha -->
+              <label class="flex items-center justify-between gap-1.5 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 rounded px-2 py-1 cursor-pointer transition-colors" title="Complexity parameter used for Minimal Cost-Complexity Pruning.">
+                <span class="text-slate-300 text-[10.5px]">ccp_alpha=</span>
+                <select id="dtCcpAlpha" class="bg-slate-950/70 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[10.5px] outline-none cursor-pointer">
+                  <option value="0.0" selected class="bg-slate-900">0.0</option>
+                  <option value="0.02" class="bg-slate-900">0.02</option>
+                  <option value="0.05" class="bg-slate-900">0.05</option>
+                  <option value="0.1" class="bg-slate-900">0.10</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="text-sky-300 font-bold text-[11px]">),</div>
+          </div>
+
+          <!-- n_estimators -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="The number of base estimators in the ensemble.">
+            <span class="text-slate-300 text-[11px]">n_estimators=</span>
+            <select id="hpNEstimators" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1" class="bg-slate-900">1</option>
+              <option value="3" class="bg-slate-900">3</option>
+              <option value="5" class="bg-slate-900">5</option>
+              <option value="10" class="bg-slate-900">10</option>
+              <option value="15" class="bg-slate-900">15</option>
+              <option value="20" selected class="bg-slate-900">20</option>
+              <option value="30" class="bg-slate-900">30</option>
+              <option value="50" class="bg-slate-900">50</option>
+            </select>
+          </label>
+
+          <!-- max_samples -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Number (or fraction) of samples to draw from X to train each base estimator.">
+            <span class="text-slate-300 text-[11px]">max_samples=</span>
+            <select id="hpMaxSamples" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1.0" selected class="bg-slate-900">1.0 (n=24)</option>
+              <option value="0.75" class="bg-slate-900">0.75 (n=18)</option>
+              <option value="0.5" class="bg-slate-900">0.5 (n=12)</option>
+              <option value="0.25" class="bg-slate-900">0.25 (n=6)</option>
+            </select>
+          </label>
+
+          <!-- max_features -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Number (or fraction) of features to draw from X to train each base estimator.">
+            <span class="text-slate-300 text-[11px]">max_features=</span>
+            <select id="hpMaxFeatures" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="1.0" selected class="bg-slate-900">1.0 ([X₁, X₂])</option>
+              <option value="0.5" class="bg-slate-900">0.5 (1 feature)</option>
+            </select>
+          </label>
+
+          <!-- bootstrap -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="True = Bagging (with replacement); False = Pasting (without replacement).">
+            <span class="text-slate-300 text-[11px]">bootstrap=</span>
+            <select id="hpBootstrap" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-amber-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="true" selected class="bg-slate-900">True (Bagging)</option>
+              <option value="false" class="bg-slate-900">False (Pasting)</option>
+            </select>
+          </label>
+
+          <!-- bootstrap_features -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Whether features are drawn with replacement.">
+            <span class="text-slate-300 text-[11px]">bootstrap_features=</span>
+            <select id="hpBootstrapFeatures" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="false" selected class="bg-slate-900">False</option>
+              <option value="true" class="bg-slate-900">True</option>
+            </select>
+          </label>
+
+          <!-- oob_score -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Whether to use out-of-bag samples to estimate the generalization score. Requires bootstrap=True.">
+            <span class="text-slate-300 text-[11px]">oob_score=</span>
+            <select id="hpOobScore" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-purple-300 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="false" class="bg-slate-900">False</option>
+              <option value="true" selected class="bg-slate-900">True</option>
+            </select>
+          </label>
+
+          <!-- random_state -->
+          <label class="flex items-center justify-between gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors" title="Controls the random resampling of the original dataset and feature subsets.">
+            <span class="text-slate-300 text-[11px]">random_state=</span>
+            <select id="hpRandomState" class="bg-slate-950/60 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-bold text-[11px] outline-none cursor-pointer">
+              <option value="42" selected class="bg-slate-900">42</option>
+              <option value="7" class="bg-slate-900">7</option>
+              <option value="99" class="bg-slate-900">99</option>
+              <option value="None" class="bg-slate-900">None</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="text-amber-400 font-bold text-[12px]">)</div>
+
+
+      </div>
+    </aside>
+
+    <!-- CENTER & RIGHT WORKSPACE CONTAINER -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden">
+
+      <!-- CENTER PANE: BOOTSTRAP SAMPLES & ENSEMBLE ESTIMATORS -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 relative min-h-0">
+        <!-- Pane Subheader & Live Ensemble Metrics -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white/90 backdrop-blur-xs border-b border-slate-200/80 shrink-0 z-20">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Base Estimators</span>
+            <span id="builtCountBadge" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono-code text-[10px] font-semibold">0 / 20 Built</span>
+          </div>
+
+          <!-- Live Accuracy & OOB Badges -->
+          <div class="flex items-center gap-2 font-mono-code text-[11px]">
+            <span id="metricTrainAcc" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">Train Acc: —</span>
+            <button id="metricOobAcc" type="button" title="Click to inspect step-by-step Out-of-Bag evaluation" class="px-2 py-0.5 rounded-md bg-purple-600 text-white hover:bg-purple-700 font-bold border border-purple-700 shadow-2xs transition-colors">OOB Score: —</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Grid of Base Estimators + Bootstrap Sample Strip -->
+        <div id="estimatorsContainer" class="flex-1 overflow-y-auto p-3.5 canvas-dot-bg">
+          <!-- Cards populated dynamically by JS -->
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: DECISION SURFACE OR STEP-BY-STEP OOB EVALUATION INSPECTOR -->
+      <section class="w-full lg:w-[50%] h-1/2 lg:h-full flex flex-col bg-white relative min-h-0">
+        <!-- Mode Switcher & Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-white border-b border-slate-200/80 shrink-0 z-20">
+          <div class="flex items-center gap-2">
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Right Pane View">
+              <button id="btnModeSurface" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs">
+                Decision Surface
+              </button>
+              <button id="btnModeOob" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-purple-600"></span>
+                How OOB Evaluates
+              </button>
+              <button id="btnModeFi" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                Feature Importance
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-800">
+              <span class="w-2 h-2 rounded-full bg-[#2563eb]"></span>Class 0
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-800">
+              <span class="w-2 h-2 rounded-full bg-[#e11d48]"></span>Class 1
+            </span>
+          </div>
+        </div>
+
+        <!-- VIEW A: 2D DECISION SURFACE -->
+        <div id="surfaceView" class="flex-1 flex flex-col min-h-0">
+          <div class="px-4 py-1.5 bg-slate-50 border-b border-slate-200/70 flex flex-wrap items-center justify-end gap-2 text-[11px] text-slate-600 shrink-0">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-slate-700 bg-white border border-slate-200 rounded-md px-2 py-0.5 shadow-2xs hover:bg-slate-50">
+              <input id="chkProbaShading" type="checkbox" class="accent-slate-900 rounded cursor-pointer" />
+              <span>Probability shading</span>
+            </label>
+          </div>
+
+          <div id="plotContainer" class="flex-1 relative w-full h-full min-h-0 overflow-hidden bg-white cursor-crosshair">
+            <canvas id="spaceCanvas" class="block w-full h-full"></canvas>
+
+            <!-- Floating Ensemble Prediction HUD (Bottom Right) -->
+            <div id="voteHud" class="absolute bottom-3 right-3 bg-slate-900/95 text-slate-100 border border-slate-700 rounded-xl px-3.5 py-2.5 shadow-lg backdrop-blur-xs max-w-[295px] z-20">
+              <div class="flex items-center justify-between gap-3 border-b border-slate-700/80 pb-1.5 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Ensemble predict_proba()</span>
+                <span id="hudQueryCoords" class="font-mono-code text-[10px] text-slate-300">x* = (5.00, 5.00)</span>
+              </div>
+              <div id="hudVoteDetails" class="text-[11px] space-y-1">
+                <div class="text-slate-400">Fit estimators to inspect ensemble probabilities.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW B: EXPLICIT OUT-OF-BAG (OOB) EVALUATION STEPPER & AUDIT TABLE -->
+        <div id="oobView" class="hidden flex-1 flex flex-col min-h-0 overflow-y-auto bg-slate-50/50">
+          <!-- Populated dynamically by renderOobEvaluatorPane() -->
+        </div>
+
+        <!-- VIEW C: MDI FEATURE IMPORTANCE BREAKDOWN (PER-TREE & ENSEMBLE AVERAGE) -->
+        <div id="fiView" class="hidden flex-1 flex flex-col min-h-0 overflow-y-auto bg-slate-50/50">
+          <!-- Populated dynamically by renderFeatureImportancePane() -->
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & DETERMINISTIC PRNG
+    // =========================================================================
+    const FEATURE_LABELS = {
+      x1: 'X₁',
+      x2: 'X₂'
+    };
+
+    const CLASS_META = [
+      { name: 'Class 0', color: '#2563eb', lightBg: 'rgba(37, 99, 235, 0.18)', badgeBg: 'bg-blue-100 text-blue-800 border-blue-200' },
+      { name: 'Class 1', color: '#e11d48', lightBg: 'rgba(225, 29, 72, 0.18)', badgeBg: 'bg-rose-100 text-rose-800 border-rose-200' }
+    ];
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function round2(val) {
+      return Math.round(val * 100) / 100;
+    }
+
+    // =========================================================================
+    // 2. COMPACT 24-OBSERVATION CLASSIFICATION DATASETS
+    // =========================================================================
+    const DATASETS = {
+      clean_wave: (drawNum = 1) => {
+        const rng = mulberry32(707 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const isClass1 = i >= 12;
+          const x1 = drawNum === 1
+            ? round2(clamp(0.7 + ((i % 12) / 11) * 8.6 + (rng() - 0.5) * 0.35, 0.4, 9.6))
+            : round2(0.5 + rng() * 9.0);
+          const boundary = 5.0 + 2.1 * Math.sin(x1 * 0.72);
+          const margin = 0.7 + rng() * 2.1;
+          const x2 = round2(clamp(isClass1 ? boundary + margin : boundary - margin, 0.4, 9.6));
+          pts.push({ id: i, x1, x2, y: isClass1 ? 1 : 0 });
+        }
+        return pts;
+      },
+      clean_diagonal: (drawNum = 1) => {
+        const rng = mulberry32(606 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const isClass1 = i >= 12;
+          const x1 = drawNum === 1
+            ? round2(clamp(0.7 + ((i % 12) / 11) * 8.6 + (rng() - 0.5) * 0.35, 0.4, 9.6))
+            : round2(0.5 + rng() * 9.0);
+          const margin = 0.7 + rng() * 2.2;
+          const x2 = round2(clamp(isClass1 ? x1 + margin : x1 - margin, 0.4, 9.6));
+          pts.push({ id: i, x1, x2, y: isClass1 ? 1 : 0 });
+        }
+        return pts;
+      },
+      clean_circle: (drawNum = 1) => {
+        const rng = mulberry32(808 + (drawNum - 1) * 9973);
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const isOuter = i >= 12;
+          const angle = drawNum === 1
+            ? ((i % 12) / 12) * Math.PI * 2 + (rng() - 0.5) * 0.25
+            : rng() * Math.PI * 2;
+          const radius = isOuter ? 3.25 + rng() * 0.95 : 0.9 + rng() * 1.15;
+          const x1 = round2(clamp(5.0 + radius * Math.cos(angle), 0.4, 9.6));
+          const x2 = round2(clamp(5.0 + radius * Math.sin(angle), 0.4, 9.6));
+          pts.push({ id: i, x1, x2, y: isOuter ? 1 : 0 });
+        }
+        return pts;
+      },
+      moons_outlier: (drawNum = 1) => {
+        const rng = mulberry32(404 + (drawNum - 1) * 9973);
+        const pts = [];
+        const outlierA = drawNum === 1 ? 5 : Math.floor(rng() * 12);
+        const outlierB = drawNum === 1 ? 18 : 12 + Math.floor(rng() * 12);
+        for (let i = 0; i < 24; i++) {
+          const isUpper = i < 12;
+          const t = drawNum === 1
+            ? ((i % 12) / 11) * Math.PI
+            : rng() * Math.PI;
+          let x1, x2, y;
+          if (isUpper) {
+            x1 = 3.5 + 2.7 * Math.cos(t) + (rng() - 0.5) * 0.55;
+            x2 = 4.2 + 3.4 * Math.sin(t) + (rng() - 0.5) * 0.55;
+            y = 0;
+          } else {
+            x1 = 6.3 - 2.7 * Math.cos(t) + (rng() - 0.5) * 0.55;
+            x2 = 5.8 - 3.4 * Math.sin(t) + (rng() - 0.5) * 0.55;
+            y = 1;
+          }
+          if (i === outlierA) y = 1;
+          if (i === outlierB) y = 0;
+          pts.push({
+            id: i,
+            x1: round2(clamp(x1, 0.4, 9.6)),
+            x2: round2(clamp(x2, 0.4, 9.6)),
+            y
+          });
+        }
+        return pts;
+      }
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      datasetId: 'clean_wave',
+      datasetDrawCount: 1,
+      points: [],
+      rightPaneMode: 'surface', // 'surface' | 'oob'
+      showProbabilityShading: false,
+      showTrueBoundary: true,
+      oobInspectRowId: 0,
+
+      // Hyperparameters matching sklearn.ensemble.BaggingClassifier & estimator=DecisionTreeClassifier
+      params: {
+        estimator: {
+          criterion: 'gini',
+          splitter: 'best',
+          max_depth: null,
+          min_samples_split: 2,
+          min_samples_leaf: 1,
+          max_features: null,
+          max_leaf_nodes: null,
+          ccp_alpha: 0.0
+        },
+        n_estimators: 20,
+        max_samples: 1.0,
+        max_features: 1.0,
+        bootstrap: true,
+        bootstrap_features: false,
+        oob_score: true,
+        random_state: 42
+      },
+
+      // Ensemble Execution Trace
+      steps: [],
+      stepIndex: 0,
+      isPlaying: false,
+      timerId: null,
+
+      // Current Rendered Ensemble State
+      estimators: [],
+      activeEstIdx: null,
+      selectedEstIdx: null,
+      hoveredPointId: null,
+      queryPoint: { x1: 5.0, x2: 5.0 }
+    };
+
+    // =========================================================================
+    // 4. BASE DECISIONTREECLASSIFIER BUILDER (FULL CART + COST-COMPLEXITY PRUNING)
+    // =========================================================================
+    function computeClassCounts(indices) {
+      let c0 = 0;
+      let c1 = 0;
+      for (const idx of indices) {
+        if (state.points[idx].y === 0) c0++;
+        else c1++;
+      }
+      return [c0, c1];
+    }
+
+    function computeImpurity(counts, criterion) {
+      const n = counts[0] + counts[1];
+      if (n === 0) return 0;
+      const p0 = counts[0] / n;
+      const p1 = counts[1] / n;
+      if (criterion === 'entropy' || criterion === 'log_loss') {
+        let ent = 0;
+        if (p0 > 0) ent -= p0 * Math.log2(p0);
+        if (p1 > 0) ent -= p1 * Math.log2(p1);
+        return ent;
+      }
+      return 1 - (p0 * p0 + p1 * p1);
+    }
+
+    function evaluateBestSplitForNode(node, allowedFeatures, dtParams, treeRng) {
+      const indices = node.indices;
+      const n = indices.length;
+      if (node.impurity <= 1e-9 || n < dtParams.min_samples_split) return null;
+      if (dtParams.max_depth !== null && node.depth >= dtParams.max_depth) return null;
+
+      let candidateFeats = Array.from(new Set(allowedFeatures));
+      if (dtParams.max_features !== null && dtParams.max_features < candidateFeats.length) {
+        const shuffled = [...candidateFeats];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(treeRng() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        candidateFeats = shuffled.slice(0, dtParams.max_features);
+      }
+
+      let bestGain = -Infinity;
+      let bestCandidate = null;
+
+      for (const feat of candidateFeats) {
+        const vals = Array.from(new Set(indices.map(i => state.points[i][feat]))).sort((a, b) => a - b);
+        if (vals.length < 2) continue;
+
+        let thresholdsToCheck = [];
+        if (dtParams.splitter === 'random') {
+          const minV = vals[0];
+          const maxV = vals[vals.length - 1];
+          const randThresh = round2(minV + treeRng() * (maxV - minV));
+          thresholdsToCheck = [randThresh];
+        } else {
+          for (let k = 0; k < vals.length - 1; k++) {
+            thresholdsToCheck.push(round2((vals[k] + vals[k + 1]) / 2));
+          }
+        }
+
+        for (const thresh of thresholdsToCheck) {
+          const leftIdx = [];
+          const rightIdx = [];
+          for (const idx of indices) {
+            if (state.points[idx][feat] <= thresh) leftIdx.push(idx);
+            else rightIdx.push(idx);
+          }
+          if (leftIdx.length < dtParams.min_samples_leaf || rightIdx.length < dtParams.min_samples_leaf) {
+            continue;
+          }
+
+          const impL = computeImpurity(computeClassCounts(leftIdx), dtParams.criterion);
+          const impR = computeImpurity(computeClassCounts(rightIdx), dtParams.criterion);
+          const weightedChildImp = (leftIdx.length / n) * impL + (rightIdx.length / n) * impR;
+          const gain = node.impurity - weightedChildImp;
+
+          if (gain > 1e-9 && gain > bestGain + 1e-9) {
+            bestGain = gain;
+            bestCandidate = {
+              feature: feat,
+              threshold: thresh,
+              leftIdx,
+              rightIdx,
+              gain
+            };
+          }
+        }
+      }
+
+      return bestCandidate;
+    }
+
+    function pruneSubtreeCostComplexity(root, totalSamples, ccpAlpha) {
+      if (!root || ccpAlpha <= 0) return;
+
+      function getSubtreeStats(node) {
+        const nodeRisk = (node.indices.length / totalSamples) * node.impurity;
+        if (node.isLeaf) {
+          return { leaves: 1, leafRiskSum: nodeRisk };
+        }
+        const l = getSubtreeStats(node.left);
+        const r = getSubtreeStats(node.right);
+        return {
+          leaves: l.leaves + r.leaves,
+          leafRiskSum: l.leafRiskSum + r.leafRiskSum
+        };
+      }
+
+      function prunePass() {
+        let weakestNode = null;
+        let minAlpha = Infinity;
+
+        function findWeakest(node) {
+          if (!node || node.isLeaf) return;
+          const stats = getSubtreeStats(node);
+          const nodeRisk = (node.indices.length / totalSamples) * node.impurity;
+          const effAlpha = (nodeRisk - stats.leafRiskSum) / Math.max(1, stats.leaves - 1);
+          if (effAlpha <= ccpAlpha + 1e-12 && effAlpha < minAlpha) {
+            minAlpha = effAlpha;
+            weakestNode = node;
+          }
+          findWeakest(node.left);
+          findWeakest(node.right);
+        }
+
+        findWeakest(root);
+        if (weakestNode) {
+          weakestNode.isLeaf = true;
+          weakestNode.feature = null;
+          weakestNode.threshold = null;
+          weakestNode.left = null;
+          weakestNode.right = null;
+          return true;
+        }
+        return false;
+      }
+
+      while (prunePass()) {}
+    }
+
+    function fitBaseDecisionTree(sampleIndices, allowedFeatures, dtParams, treeRng) {
+      let localNodeId = 1;
+      const totalSamples = Math.max(1, sampleIndices.length);
+
+      function makeNode(indices, depth) {
+        const counts = computeClassCounts(indices);
+        const n = indices.length;
+        const impurity = computeImpurity(counts, dtParams.criterion);
+        const probs = n > 0 ? [counts[0] / n, counts[1] / n] : [0.5, 0.5];
+        const predClass = probs[1] > probs[0] ? 1 : 0;
+
+        return {
+          id: localNodeId++,
+          isLeaf: true,
+          feature: null,
+          threshold: null,
+          left: null,
+          right: null,
+          indices,
+          counts,
+          probs,
+          predClass,
+          impurity,
+          depth
+        };
+      }
+
+      const root = makeNode(sampleIndices, 0);
+
+      if (dtParams.max_leaf_nodes !== null) {
+        // Best-first growth up to max_leaf_nodes
+        let leafCount = 1;
+        while (leafCount < dtParams.max_leaf_nodes) {
+          const candidates = [];
+          function collectLeaves(node) {
+            if (!node) return;
+            if (node.isLeaf) {
+              const split = evaluateBestSplitForNode(node, allowedFeatures, dtParams, treeRng);
+              if (split) {
+                const weightedImprovement = (node.indices.length / totalSamples) * split.gain;
+                candidates.push({ node, split, weightedImprovement });
+              }
+            } else {
+              collectLeaves(node.left);
+              collectLeaves(node.right);
+            }
+          }
+          collectLeaves(root);
+          if (candidates.length === 0) break;
+
+          candidates.sort((a, b) => b.weightedImprovement - a.weightedImprovement);
+          const best = candidates[0];
+          best.node.isLeaf = false;
+          best.node.feature = best.split.feature;
+          best.node.threshold = best.split.threshold;
+          best.node.left = makeNode(best.split.leftIdx, best.node.depth + 1);
+          best.node.right = makeNode(best.split.rightIdx, best.node.depth + 1);
+          leafCount++;
+        }
+      } else {
+        // Standard depth-first CART growth
+        function buildDfs(node) {
+          const split = evaluateBestSplitForNode(node, allowedFeatures, dtParams, treeRng);
+          if (split) {
+            node.isLeaf = false;
+            node.feature = split.feature;
+            node.threshold = split.threshold;
+            node.left = makeNode(split.leftIdx, node.depth + 1);
+            node.right = makeNode(split.rightIdx, node.depth + 1);
+            buildDfs(node.left);
+            buildDfs(node.right);
+          }
+        }
+        buildDfs(root);
+      }
+
+      // Apply minimal cost-complexity pruning if ccp_alpha > 0
+      pruneSubtreeCostComplexity(root, totalSamples, dtParams.ccp_alpha);
+
+      return root;
+    }
+
+    function predictTreeProba(treeRoot, x1, x2) {
+      let curr = treeRoot;
+      const pt = { x1, x2 };
+      while (curr && !curr.isLeaf) {
+        curr = pt[curr.feature] <= curr.threshold ? curr.left : curr.right;
+      }
+      return curr ? curr.probs : [0.5, 0.5];
+    }
+
+    function getTreeDepth(node) {
+      if (!node || node.isLeaf) return 0;
+      return 1 + Math.max(getTreeDepth(node.left), getTreeDepth(node.right));
+    }
+
+    function countTreeLeaves(node) {
+      if (!node) return 0;
+      if (node.isLeaf) return 1;
+      return countTreeLeaves(node.left) + countTreeLeaves(node.right);
+    }
+
+    // Exact scikit-learn Mean Decrease in Impurity (MDI / Gini / Entropy importance)
+    function computeTreeFeatureImportances(treeRoot) {
+      if (!treeRoot) {
+        return { raw: { x1: 0, x2: 0 }, norm: { x1: 0, x2: 0 }, splits: [] };
+      }
+      const totalSamples = Math.max(1, treeRoot.indices.length);
+      const raw = { x1: 0, x2: 0 };
+      const splits = [];
+
+      function traverse(node) {
+        if (!node || node.isLeaf) return;
+        const nNode = node.indices.length;
+        const nLeft = node.left.indices.length;
+        const nRight = node.right.indices.length;
+
+        // Weighted impurity decrease: (N_t / N) * (I_t - (N_R/N_t)*I_R - (N_L/N_t)*I_L)
+        const weightedDecrease =
+          (nNode / totalSamples) * node.impurity
+          - (nLeft / totalSamples) * node.left.impurity
+          - (nRight / totalSamples) * node.right.impurity;
+
+        const safeDecrease = Math.max(0, weightedDecrease);
+        raw[node.feature] += safeDecrease;
+
+        splits.push({
+          nodeId: node.id,
+          depth: node.depth,
+          feature: node.feature,
+          threshold: node.threshold,
+          nNode,
+          totalSamples,
+          impurityParent: node.impurity,
+          nLeft,
+          impurityLeft: node.left.impurity,
+          nRight,
+          impurityRight: node.right.impurity,
+          weightedDecrease: safeDecrease
+        });
+
+        traverse(node.left);
+        traverse(node.right);
+      }
+
+      traverse(treeRoot);
+      const sumRaw = raw.x1 + raw.x2;
+      const norm = sumRaw > 1e-12
+        ? { x1: raw.x1 / sumRaw, x2: raw.x2 / sumRaw }
+        : { x1: 0, x2: 0 };
+
+      return { raw, norm, splits };
+    }
+
+    function computeEnsembleFeatureImportances(estimatorsList = state.estimators) {
+      const fitted = estimatorsList.filter(e => e.tree !== null);
+      if (fitted.length === 0) {
+        return {
+          meanNorm: { x1: 0, x2: 0 },
+          stdNorm: { x1: 0, x2: 0 },
+          perTree: []
+        };
+      }
+
+      const perTree = fitted.map(est => ({
+        estIndex: est.index,
+        ...computeTreeFeatureImportances(est.tree)
+      }));
+
+      // scikit-learn BaggingClassifier averages feature_importances_ across estimators
+      // (and normalizes if sum > 0)
+      let sumX1 = 0;
+      let sumX2 = 0;
+      for (const t of perTree) {
+        sumX1 += t.norm.x1;
+        sumX2 += t.norm.x2;
+      }
+      const total = sumX1 + sumX2;
+      const meanNorm = total > 1e-12
+        ? { x1: sumX1 / total, x2: sumX2 / total }
+        : { x1: 0, x2: 0 };
+
+      let sqDiffX1 = 0;
+      let sqDiffX2 = 0;
+      for (const t of perTree) {
+        sqDiffX1 += Math.pow(t.norm.x1 - meanNorm.x1, 2);
+        sqDiffX2 += Math.pow(t.norm.x2 - meanNorm.x2, 2);
+      }
+      const stdNorm = {
+        x1: Math.sqrt(sqDiffX1 / perTree.length),
+        x2: Math.sqrt(sqDiffX2 / perTree.length)
+      };
+
+      return { meanNorm, stdNorm, perTree };
+    }
+
+    // =========================================================================
+    // 5. ENSEMBLE PREDICTION (AVERAGED PREDICT_PROBA) & DETAILED OOB EVALUATION
+    // =========================================================================
+    function predictEnsemble(x1, x2, estimatorsList = state.estimators) {
+      const fitted = estimatorsList.filter(e => e.tree !== null);
+      if (fitted.length === 0) {
+        return { predClass: 0, probs: [0.5, 0.5], perTree: [] };
+      }
+
+      let sumP0 = 0;
+      let sumP1 = 0;
+      const perTree = [];
+
+      for (const est of fitted) {
+        const p = predictTreeProba(est.tree, x1, x2);
+        const cls = p[1] > p[0] ? 1 : 0;
+        sumP0 += p[0];
+        sumP1 += p[1];
+        perTree.push({ estIndex: est.index, probs: p, predClass: cls });
+      }
+
+      const avgP0 = sumP0 / fitted.length;
+      const avgP1 = sumP1 / fitted.length;
+      const predClass = avgP1 > avgP0 ? 1 : 0;
+
+      return {
+        predClass,
+        probs: [avgP0, avgP1],
+        perTree
+      };
+    }
+
+    function computeOobBreakdown(estimatorsList = state.estimators) {
+      const fitted = estimatorsList.filter(e => e.tree !== null);
+      const N = state.points.length;
+
+      let trainCorrect = 0;
+      for (const pt of state.points) {
+        if (fitted.length > 0 && predictEnsemble(pt.x1, pt.x2, fitted).predClass === pt.y) {
+          trainCorrect++;
+        }
+      }
+
+      const perRow = state.points.map((pt, i) => {
+        const oobTrees = state.params.bootstrap ? fitted.filter(e => e.oobSet.has(i)) : [];
+        const inBagTrees = fitted.filter(e => !e.oobSet.has(i));
+        if (oobTrees.length === 0) {
+          return {
+            point: pt,
+            oobTrees,
+            inBagTrees,
+            hasOob: false,
+            oobProbs: null,
+            oobPred: null,
+            isCorrect: null
+          };
+        }
+        const pred = predictEnsemble(pt.x1, pt.x2, oobTrees);
+        return {
+          point: pt,
+          oobTrees,
+          inBagTrees,
+          hasOob: true,
+          oobProbs: pred.probs,
+          oobPred: pred.predClass,
+          isCorrect: pred.predClass === pt.y
+        };
+      });
+
+      const evaluatedRows = perRow.filter(r => r.hasOob);
+      const oobCorrectCount = evaluatedRows.filter(r => r.isCorrect).length;
+
+      return {
+        trainAcc: fitted.length > 0 ? trainCorrect / N : null,
+        oobAcc: evaluatedRows.length > 0 ? oobCorrectCount / evaluatedRows.length : null,
+        evaluatedCount: evaluatedRows.length,
+        oobCorrectCount,
+        perRow
+      };
+    }
+
+    // =========================================================================
+    // 6. SCIKIT-LEARN BAGGINGCLASSIFIER EXECUTION TRACE COMPILER
+    // =========================================================================
+    function readParamsFromUI() {
+      const p = state.params;
+      const dt = p.estimator;
+
+      dt.criterion = document.getElementById('dtCriterion').value;
+      dt.splitter = document.getElementById('dtSplitter').value;
+      const md = document.getElementById('dtMaxDepth').value;
+      dt.max_depth = md === 'None' ? null : parseInt(md, 10);
+      dt.min_samples_split = parseInt(document.getElementById('dtMinSamplesSplit').value, 10);
+      dt.min_samples_leaf = parseInt(document.getElementById('dtMinSamplesLeaf').value, 10);
+      const dtmf = document.getElementById('dtMaxFeatures').value;
+      dt.max_features = dtmf === 'None' ? null : parseInt(dtmf, 10);
+      const dtmln = document.getElementById('dtMaxLeafNodes').value;
+      dt.max_leaf_nodes = dtmln === 'None' ? null : parseInt(dtmln, 10);
+      dt.ccp_alpha = parseFloat(document.getElementById('dtCcpAlpha').value);
+
+      p.n_estimators = parseInt(document.getElementById('hpNEstimators').value, 10);
+      p.max_samples = parseFloat(document.getElementById('hpMaxSamples').value);
+      p.max_features = parseFloat(document.getElementById('hpMaxFeatures').value);
+      p.bootstrap = document.getElementById('hpBootstrap').value === 'true';
+      p.bootstrap_features = document.getElementById('hpBootstrapFeatures').value === 'true';
+      p.oob_score = document.getElementById('hpOobScore').value === 'true';
+      const rs = document.getElementById('hpRandomState').value;
+      p.random_state = rs === 'None' ? null : parseInt(rs, 10);
+
+
+    }
+
+    function drawSubsetIndices(poolSize, drawCount, withReplacement, rng) {
+      if (withReplacement) {
+        const res = [];
+        for (let k = 0; k < drawCount; k++) {
+          res.push(Math.floor(rng() * poolSize));
+        }
+        return res;
+      } else {
+        const pool = Array.from({ length: poolSize }, (_, i) => i);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        return pool.slice(0, Math.min(drawCount, poolSize));
+      }
+    }
+
+    function compileBaggingTrace() {
+      readParamsFromUI();
+      const params = state.params;
+      const dt = params.estimator;
+      const N = state.points.length;
+      const allFeatures = ['x1', 'x2'];
+      const nSamplesDraw = Math.max(1, Math.round(params.max_samples * N));
+      const nFeaturesDraw = Math.max(1, Math.round(params.max_features * allFeatures.length));
+
+      const seed = params.random_state === null ? Math.floor(Math.random() * 100000) : params.random_state;
+      const rng = mulberry32(seed);
+
+      const steps = [];
+      const builtSoFar = [];
+
+      steps.push({
+        phase: 'INIT',
+        narrator: `Initialized BaggingClassifier(estimator=DecisionTreeClassifier(criterion='${dt.criterion}', splitter='${dt.splitter}', max_depth=${dt.max_depth === null ? 'None' : dt.max_depth}), n_estimators=${params.n_estimators}).`,
+        estimators: [],
+        activeEstIdx: null
+      });
+
+      for (let m = 0; m < params.n_estimators; m++) {
+        // 1. Sample rows & features
+        const sampleIndices = drawSubsetIndices(N, nSamplesDraw, params.bootstrap, rng);
+        const featIndices = drawSubsetIndices(allFeatures.length, nFeaturesDraw, params.bootstrap_features, rng);
+        const sampledFeatures = featIndices.map(idx => allFeatures[idx]);
+
+        const countsByPoint = new Array(N).fill(0);
+        for (const idx of sampleIndices) countsByPoint[idx]++;
+        const uniqueInBag = countsByPoint.filter(c => c > 0).length;
+        const oobIndices = [];
+        const oobSet = new Set();
+        for (let i = 0; i < N; i++) {
+          if (countsByPoint[i] === 0) {
+            oobIndices.push(i);
+            oobSet.add(i);
+          }
+        }
+
+        const estDraft = {
+          index: m,
+          sampleIndices,
+          countsByPoint,
+          uniqueInBag,
+          oobIndices,
+          oobSet,
+          sampledFeatures,
+          tree: null,
+          depth: 0,
+          leaves: 0
+        };
+
+        const snapshotSampling = [...builtSoFar, estDraft];
+        steps.push({
+          phase: 'SAMPLE',
+          narrator: `Estimator #${m + 1}/${params.n_estimators}: Drew ${sampleIndices.length} rows (${uniqueInBag} in-bag, ${oobIndices.length} OOB unseen) using [${Array.from(new Set(sampledFeatures)).map(f => FEATURE_LABELS[f]).join(', ')}].`,
+          estimators: snapshotSampling,
+          activeEstIdx: m
+        });
+
+        // 2. Fit base DecisionTreeClassifier with configured tree hyperparameters
+        const treeSeed = Math.floor(rng() * 1000000);
+        const treeRng = mulberry32(treeSeed);
+        const tree = fitBaseDecisionTree(sampleIndices, sampledFeatures, dt, treeRng);
+        const estFitted = {
+          ...estDraft,
+          tree,
+          depth: getTreeDepth(tree),
+          leaves: countTreeLeaves(tree)
+        };
+        builtSoFar.push(estFitted);
+
+        const stats = computeOobBreakdown(builtSoFar);
+        const oobPart = params.oob_score
+          ? (stats.oobAcc !== null ? ` • OOB Acc: ${(stats.oobAcc * 100).toFixed(1)}% (${stats.oobCorrectCount}/${stats.evaluatedCount})` : ' • OOB Acc: N/A (bootstrap=False)')
+          : '';
+
+        steps.push({
+          phase: 'FIT TREE',
+          narrator: `Fitted Tree #${m + 1} (depth=${estFitted.depth}, leaves=${estFitted.leaves}) → Train Acc: ${(stats.trainAcc * 100).toFixed(1)}%${oobPart}.`,
+          estimators: [...builtSoFar],
+          activeEstIdx: m
+        });
+      }
+
+      const finalStats = computeOobBreakdown(builtSoFar);
+      const oobSummary = params.oob_score
+        ? (finalStats.oobAcc !== null ? `, OOB Score = ${(finalStats.oobAcc * 100).toFixed(1)}% (${finalStats.oobCorrectCount}/${finalStats.evaluatedCount} rows)` : ', OOB Score unavailable when bootstrap=False')
+        : '';
+
+      steps.push({
+        phase: 'DONE',
+        narrator: `Fit complete (${params.n_estimators} trees): Train Acc = ${(finalStats.trainAcc * 100).toFixed(1)}%${oobSummary}. Switch to "How OOB Evaluates" on the right to audit every row.`,
+        estimators: [...builtSoFar],
+        activeEstIdx: null
+      });
+
+      state.steps = steps;
+      state.stepIndex = 0;
+    }
+
+    function applyStep(index) {
+      if (!state.steps || state.steps.length === 0) return;
+      const clampedIdx = clamp(index, 0, state.steps.length - 1);
+      state.stepIndex = clampedIdx;
+      const step = state.steps[clampedIdx];
+
+      state.estimators = step.estimators;
+      state.activeEstIdx = step.activeEstIdx;
+
+      if (state.selectedEstIdx !== null && state.selectedEstIdx >= state.estimators.length) {
+        state.selectedEstIdx = null;
+      }
+
+      const badge = document.getElementById('phaseBadge');
+      badge.textContent = step.phase;
+      const phaseColors = {
+        INIT: 'bg-slate-800 text-sky-300',
+        SAMPLE: 'bg-amber-950 text-amber-300 border border-amber-700',
+        'FIT TREE': 'bg-emerald-950 text-emerald-300 border border-emerald-700',
+        DONE: 'bg-blue-950 text-blue-300 border border-blue-700'
+      };
+      badge.className = `px-2 py-0.5 rounded font-mono-code font-bold uppercase text-[10px] ${phaseColors[step.phase] || phaseColors.INIT}`;
+      document.getElementById('stepNarrator').textContent = step.narrator;
+      document.getElementById('stepCounter').textContent = `Step ${clampedIdx + 1} / ${state.steps.length}`;
+
+      updateMetricsBar();
+      renderAll();
+
+      if (state.activeEstIdx !== null) {
+        const activeCard = document.querySelector(`[data-est-card="${state.activeEstIdx}"]`);
+        if (activeCard) {
+          activeCard.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        }
+        if (step.phase === 'SAMPLE' && state.estimators[state.activeEstIdx]) {
+          requestAnimationFrame(() => triggerFlyAnimation(state.estimators[state.activeEstIdx]));
+        }
+      }
+    }
+
+    function updateMetricsBar() {
+      const fittedCount = state.estimators.filter(e => e.tree !== null).length;
+      document.getElementById('builtCountBadge').textContent = `${fittedCount} / ${state.params.n_estimators} Built`;
+
+      const stats = computeOobBreakdown(state.estimators);
+      document.getElementById('metricTrainAcc').textContent =
+        stats.trainAcc !== null ? `Train Acc: ${(stats.trainAcc * 100).toFixed(1)}%` : 'Train Acc: —';
+
+      const oobEl = document.getElementById('metricOobAcc');
+      if (state.params.oob_score) {
+        oobEl.classList.remove('hidden');
+        if (!state.params.bootstrap) {
+          oobEl.textContent = 'OOB: N/A (bootstrap=False)';
+        } else if (stats.oobAcc !== null) {
+          oobEl.textContent = `OOB Score: ${(stats.oobAcc * 100).toFixed(1)}% (${stats.oobCorrectCount}/${stats.evaluatedCount})`;
+        } else {
+          oobEl.textContent = 'OOB Score: —';
+        }
+      } else {
+        oobEl.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 7. PLAYBACK CONTROLS
+    // =========================================================================
+    function stopPlayback() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      state.isPlaying = false;
+      document.getElementById('playIcon').textContent = '▶';
+      document.getElementById('playText').textContent = 'Fit & Animate';
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      if (state.steps.length === 0 || state.stepIndex >= state.steps.length - 1) {
+        compileBaggingTrace();
+        applyStep(0);
+      }
+      state.isPlaying = true;
+      document.getElementById('playIcon').textContent = '⏸';
+      document.getElementById('playText').textContent = 'Pause';
+
+      const delay = parseInt(document.getElementById('speedSelect').value, 10) || 220;
+      state.timerId = setInterval(() => {
+        if (!state.isPlaying) return;
+        if (state.stepIndex < state.steps.length - 1) {
+          applyStep(state.stepIndex + 1);
+        } else {
+          stopPlayback();
+        }
+      }, delay);
+    }
+
+    function stepForward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileBaggingTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex < state.steps.length - 1) {
+        applyStep(state.stepIndex + 1);
+      }
+    }
+
+    function stepBackward() {
+      stopPlayback();
+      if (state.steps.length === 0) {
+        compileBaggingTrace();
+        applyStep(0);
+        return;
+      }
+      if (state.stepIndex > 0) {
+        applyStep(state.stepIndex - 1);
+      }
+    }
+
+    function resetEnsemble() {
+      stopPlayback();
+      state.selectedEstIdx = null;
+      compileBaggingTrace();
+      applyStep(0);
+    }
+
+    // =========================================================================
+    // 8. CENTER PANE RENDERING: COMPACT 2-COLUMN FOREST CARDS
+    // =========================================================================
+    function renderMiniPartitionSvg(treeRoot, targetPt, est) {
+      const w = 104;
+      const h = 80;
+      const pad = 4;
+      const pw = w - pad * 2;
+      const ph = h - pad * 2;
+
+      const toX = (v) => pad + (v / 10) * pw;
+      const toY = (v) => pad + ph - (v / 10) * ph;
+
+      const rects = [];
+      const splitLines = [];
+
+      function walk(node, xMin, xMax, yMin, yMax) {
+        if (!node) return;
+        if (node.isLeaf) {
+          const rx = toX(xMin);
+          const ry = toY(yMax);
+          const rw = Math.max(0.5, toX(xMax) - rx);
+          const rh = Math.max(0.5, toY(yMin) - ry);
+          const fill = node.predClass === 0 ? 'rgba(37, 99, 235, 0.24)' : 'rgba(225, 29, 72, 0.24)';
+          rects.push(`<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="${fill}" />`);
+          return;
+        }
+        if (node.feature === 'x1') {
+          const sx = toX(node.threshold);
+          const y1 = toY(yMax);
+          const y2 = toY(yMin);
+          splitLines.push(`<line x1="${sx.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${sx.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#0f172a" stroke-width="1.2" />`);
+          walk(node.left, xMin, node.threshold, yMin, yMax);
+          walk(node.right, node.threshold, xMax, yMin, yMax);
+        } else {
+          const sy = toY(node.threshold);
+          const x1 = toX(xMin);
+          const x2 = toX(xMax);
+          splitLines.push(`<line x1="${x1.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${sy.toFixed(1)}" stroke="#0f172a" stroke-width="1.2" />`);
+          walk(node.left, xMin, xMax, yMin, node.threshold);
+          walk(node.right, xMin, xMax, node.threshold, yMax);
+        }
+      }
+
+      walk(treeRoot, 0, 10, 0, 10);
+
+      // In-bag points sampled for this tree
+      const dots = state.points.map(pt => {
+        const cnt = est ? est.countsByPoint[pt.id] : 1;
+        if (cnt === 0) return '';
+        const cx = toX(pt.x1).toFixed(1);
+        const cy = toY(pt.x2).toFixed(1);
+        const r = cnt > 1 ? 2.5 : 1.8;
+        const fill = pt.y === 0 ? '#2563eb' : '#e11d48';
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="0.6" />`;
+      }).join('');
+
+      // Query / target point crosshair marker
+      const qx = toX(targetPt.x1).toFixed(1);
+      const qy = toY(targetPt.x2).toFixed(1);
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-[104px] shrink-0 h-20 bg-white rounded-lg border border-slate-200/80 block" title="2D Feature Space Splits (X₁ horizontal, X₂ vertical)">
+          ${rects.join('')}
+          ${splitLines.join('')}
+          ${dots}
+          <circle cx="${qx}" cy="${qy}" r="2.8" fill="#fbbf24" stroke="#0f172a" stroke-width="1" />
+        </svg>
+      `;
+    }
+
+    function renderMiniTreeSvg(treeRoot, targetPt, est = null) {
+      if (!treeRoot) {
+        return `<div class="h-20 flex items-center justify-center text-[10.5px] font-mono-code text-amber-700 bg-amber-50/70 rounded-lg border border-dashed border-amber-300">Sampling rows...</div>`;
+      }
+
+      const activeNodes = new Set();
+      let curr = treeRoot;
+      while (curr) {
+        activeNodes.add(curr.id);
+        if (curr.isLeaf) break;
+        curr = targetPt[curr.feature] <= curr.threshold ? curr.left : curr.right;
+      }
+
+      let leafIdx = 0;
+      const nodes = [];
+      const edges = [];
+      const maxD = Math.max(1, getTreeDepth(treeRoot));
+      const w = 156;
+      const h = Math.min(116, Math.max(68, (maxD + 1) * 28));
+
+      function traverse(node) {
+        if (node.isLeaf) {
+          node._x = leafIdx;
+          leafIdx++;
+        } else {
+          traverse(node.left);
+          traverse(node.right);
+          node._x = (node.left._x + node.right._x) / 2;
+        }
+        nodes.push(node);
+      }
+      traverse(treeRoot);
+
+      const totalLeaves = Math.max(1, leafIdx);
+      const padX = 12;
+      const padY = 12;
+      const usableW = w - padX * 2;
+      const usableH = h - padY * 2;
+
+      for (const n of nodes) {
+        n._px = totalLeaves === 1 ? w / 2 : padX + (n._x / (totalLeaves - 1)) * usableW;
+        n._py = padY + (n.depth / maxD) * usableH;
+      }
+
+      for (const n of nodes) {
+        if (!n.isLeaf) {
+          for (const child of [n.left, n.right]) {
+            const onPath = activeNodes.has(n.id) && activeNodes.has(child.id);
+            edges.push(`<line x1="${n._px}" y1="${n._py}" x2="${child._px}" y2="${child._py}" stroke="${onPath ? '#d97706' : '#cbd5e1'}" stroke-width="${onPath ? 2.1 : 1.2}" />`);
+          }
+        }
+      }
+
+      const circles = nodes.map(n => {
+        const onPath = activeNodes.has(n.id);
+        if (n.isLeaf) {
+          const fill = n.predClass === 0 ? '#2563eb' : '#e11d48';
+          return `<circle cx="${n._px}" cy="${n._py}" r="${onPath ? 4.8 : 3.4}" fill="${fill}" stroke="${onPath ? '#f59e0b' : '#ffffff'}" stroke-width="${onPath ? 1.8 : 1}" />`;
+        }
+        return `<rect x="${n._px - 3.5}" y="${n._py - 3.5}" width="7" height="7" rx="1.8" fill="${onPath ? '#fef3c7' : '#ffffff'}" stroke="${onPath ? '#d97706' : '#64748b'}" stroke-width="1.3" />`;
+      }).join('');
+
+      const treeSvg = `
+        <svg viewBox="0 0 ${w} ${h}" class="flex-1 min-w-0 h-20 bg-slate-50/90 rounded-lg border border-slate-200/80 block">
+          ${edges.join('')}
+          ${circles}
+        </svg>
+      `;
+
+      const partitionSvg = renderMiniPartitionSvg(treeRoot, targetPt, est);
+
+      return `
+        <div class="flex items-stretch gap-1.5">
+          ${treeSvg}
+          ${partitionSvg}
+        </div>
+      `;
+    }
+
+    function renderBootstrapStrip(est, isActiveCard = false) {
+      const currStep = state.steps[state.stepIndex];
+      const isSamplingNow = currStep && currStep.phase === 'SAMPLE';
+      const isOobMode = state.rightPaneMode === 'oob';
+      const cells = est.countsByPoint.map((cnt, idx) => {
+        const pt = state.points[idx];
+        const isPtHovered = state.hoveredPointId === idx;
+        const isOobTarget = isOobMode && state.oobInspectRowId === idx;
+
+        let bgClass = 'bg-slate-100 text-slate-400 border-slate-200';
+        let label = '0';
+        if (cnt > 0) {
+          bgClass = pt.y === 0
+            ? 'bg-blue-600 text-white border-blue-700 font-bold'
+            : 'bg-rose-600 text-white border-rose-700 font-bold';
+          label = cnt > 1 ? `${cnt}×` : '1';
+        }
+        const isActiveSamplingCell = isActiveCard && isSamplingNow && cnt > 0;
+        const animStyle = isActiveSamplingCell ? `style="animation-delay:${idx * 18}ms"` : '';
+        const animClass = isActiveSamplingCell ? 'draw-chip-anim' : '';
+        const ringClass = isOobTarget
+          ? 'ring-2 ring-purple-600 scale-125 z-10 font-extrabold'
+          : isPtHovered
+            ? 'ring-2 ring-amber-400 scale-115 z-10'
+            : '';
+
+        return `<span ${animStyle} data-point-chip="${idx}" title="Row #${idx} (Class ${pt.y}): ${cnt === 0 ? 'Out-of-Bag (0 draws — eligible for OOB eval!)' : `Sampled ${cnt}× (In-Bag)`}" class="inline-flex items-center justify-center w-[17px] h-[17px] rounded text-[8.5px] font-mono-code border cursor-pointer transition-transform ${bgClass} ${ringClass} ${animClass}">${label}</span>`;
+      }).join('');
+
+      return `
+        <div>
+          <div class="flex items-center justify-between text-[9.5px] text-slate-500 mb-1">
+            <span>Rows (n=24):</span>
+            <span class="font-mono-code text-slate-600">${est.uniqueInBag} bag • <strong class="text-purple-700">${est.oobIndices.length} OOB</strong></span>
+          </div>
+          <div class="grid grid-cols-12 gap-0.5">
+            ${cells}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEstimatorsPane() {
+      const container = document.getElementById('estimatorsContainer');
+      const isOobMode = state.rightPaneMode === 'oob';
+      const oobTargetPt = state.points[state.oobInspectRowId] || state.points[0];
+
+      if (state.estimators.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-6">
+            <div class="w-12 h-12 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center font-mono-code font-bold text-lg mb-3 shadow-sm">
+              BC
+            </div>
+            <h2 class="text-sm font-bold text-slate-800 mb-1">Unfitted BaggingClassifier</h2>
+            <p class="text-xs text-slate-500 max-w-sm leading-relaxed mb-4">
+              Click <strong class="text-emerald-700">Fit &amp; Animate</strong> or <strong class="text-amber-700">Step →</strong> in the top bar to draw bootstrap subsets, fit base trees, and compute Out-of-Bag scores.
+            </p>
+            <div class="grid grid-cols-3 gap-2 text-[11px] font-mono-code text-slate-600 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+              <div><span class="text-slate-400 block text-[10px]">Estimators</span><strong>${state.params.n_estimators}</strong></div>
+              <div><span class="text-slate-400 block text-[10px]">max_samples</span><strong>${state.params.max_samples}</strong></div>
+              <div><span class="text-slate-400 block text-[10px]">oob_score</span><strong>${state.params.oob_score ? 'True' : 'False'}</strong></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const cardsHtml = state.estimators.map((est) => {
+        const isSelected = !isOobMode && state.selectedEstIdx === est.index;
+        const isActive = state.activeEstIdx === est.index;
+        const isOobForTarget = isOobMode && state.params.bootstrap && est.oobSet.has(oobTargetPt.id);
+
+        let cardStateClass = 'border-slate-200';
+        if (isOobMode) {
+          cardStateClass = isOobForTarget ? 'oob-eligible-card border-purple-600' : 'inbag-excluded-card border-slate-200';
+        } else if (isSelected) {
+          cardStateClass = 'selected-card border-blue-600';
+        } else if (isActive) {
+          cardStateClass = 'active-card border-amber-500';
+        }
+
+        const evalPt = isOobMode ? oobTargetPt : state.queryPoint;
+        const qProbs = est.tree ? predictTreeProba(est.tree, evalPt.x1, evalPt.x2) : null;
+        const qCls = qProbs ? (qProbs[1] > qProbs[0] ? 1 : 0) : null;
+        const featList = Array.from(new Set(est.sampledFeatures)).map(f => FEATURE_LABELS[f]).join(',');
+
+        let rightBadge = '';
+        if (isOobMode) {
+          if (isOobForTarget) {
+            const voteStr = qProbs ? `C${qCls} (${(qProbs[qCls] * 100).toFixed(0)}%)` : '...';
+            rightBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-600 text-white font-mono-code text-[9px] font-bold">OOB • ${voteStr}</span>`;
+          } else {
+            const draws = est.countsByPoint[oobTargetPt.id];
+            rightBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-mono-code text-[9px] font-semibold">In-Bag (${draws}×)</span>`;
+          }
+        } else {
+          const probPill = qProbs
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono-code font-bold border ${CLASS_META[qCls].badgeBg}">C${qCls} (${(qProbs[qCls] * 100).toFixed(0)}%)</span>`
+            : `<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-mono-code font-semibold bg-amber-100 text-amber-800 border border-amber-200">...</span>`;
+          rightBadge = `${probPill}${isSelected ? `<span class="px-1 py-0.5 rounded bg-blue-600 text-white text-[8.5px] font-bold">SOLO</span>` : ''}`;
+        }
+
+        return `
+          <div data-est-card="${est.index}" class="estimator-card rounded-xl bg-white border-2 ${cardStateClass} p-2.5 shadow-2xs cursor-pointer space-y-2 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono-code text-[10px] font-bold shrink-0">#${est.index + 1}</span>
+                <span class="text-[10px] font-mono-code text-slate-500 truncate">[${featList}]${est.tree ? ` • d=${est.depth}, L=${est.leaves}` : ''}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${rightBadge}
+              </div>
+            </div>
+
+            ${renderMiniTreeSvg(est.tree, evalPt, est)}
+            ${renderBootstrapStrip(est, isActive)}
+          </div>
+        `;
+      }).join('');
+
+      let topBanner = '';
+      if (isOobMode) {
+        const oobCount = state.estimators.filter(e => e.tree !== null && state.params.bootstrap && e.oobSet.has(oobTargetPt.id)).length;
+        topBanner = `
+          <div class="flex items-center justify-between bg-purple-50 border border-purple-200 rounded-lg px-3 py-1.5 text-xs text-purple-950 mb-2.5">
+            <span>Auditing <strong>Row #${oobTargetPt.id}</strong> (True: Class ${oobTargetPt.y}): <strong>${oobCount}</strong> purple OOB trees vote; faded In-Bag trees are excluded.</span>
+          </div>
+        `;
+      } else if (state.selectedEstIdx !== null) {
+        topBanner = `
+          <div class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 text-xs text-blue-900 mb-2.5">
+            <span>Inspecting <strong>Tree #${state.selectedEstIdx + 1}</strong> solo boundary &amp; bootstrap sample (faded = OOB).</span>
+            <button id="btnClearSolo" type="button" class="px-2 py-0.5 rounded bg-blue-600 text-white font-semibold text-[11px] hover:bg-blue-700 shrink-0 ml-2">Full Ensemble</button>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        ${topBanner}
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. RIGHT PANE VIEW A: 2D DECISION BOUNDARY & PREDICT_PROBA HUD
+    // =========================================================================
+    function getPlotMetrics(w, h) {
+      const padL = 48;
+      const padR = 22;
+      const padT = 24;
+      const padB = 44;
+      const plotW = Math.max(40, w - padL - padR);
+      const plotH = Math.max(40, h - padT - padB);
+      return {
+        padL,
+        padR,
+        padT,
+        padB,
+        plotW,
+        plotH,
+        toPxX: (x) => padL + (x / 10) * plotW,
+        toPxY: (y) => padT + plotH - (y / 10) * plotH,
+        fromPxX: (px) => clamp(((px - padL) / plotW) * 10, 0, 10),
+        fromPxY: (py) => clamp(((padT + plotH - py) / plotH) * 10, 0, 10)
+      };
+    }
+
+    function drawTrueDecisionBoundary(ctx, m) {
+      if (!state.showTrueBoundary) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(m.padL, m.padT, m.plotW, m.plotH);
+      ctx.clip();
+
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 5]);
+
+      let labelText = '';
+      let labelPx = { x: m.padL + 12, y: m.padT + 18 };
+
+      if (state.datasetId === 'clean_wave') {
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const x1 = (i / 160) * 10;
+          const x2 = 5.0 + 2.1 * Math.sin(x1 * 0.72);
+          const px = m.toPxX(x1);
+          const py = m.toPxY(x2);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        labelText = 'True f*(x): X₂ = 5 + 2.1·sin(0.72·X₁)';
+        labelPx = { x: m.toPxX(0.35), y: m.toPxY(5.0 + 2.1 * Math.sin(0.35 * 0.72)) - 10 };
+      } else if (state.datasetId === 'clean_diagonal') {
+        ctx.beginPath();
+        ctx.moveTo(m.toPxX(0), m.toPxY(0));
+        ctx.lineTo(m.toPxX(10), m.toPxY(10));
+        ctx.stroke();
+        labelText = 'True f*(x): X₂ = X₁';
+        labelPx = { x: m.toPxX(1.2), y: m.toPxY(1.2) - 10 };
+      } else if (state.datasetId === 'clean_circle') {
+        // Inner radius max ~ 2.05, outer radius min ~ 3.30 -> Bayes optimal threshold radius r = 2.68
+        const r = 2.68;
+        ctx.beginPath();
+        for (let i = 0; i <= 180; i++) {
+          const theta = (i / 180) * Math.PI * 2;
+          const x1 = 5.0 + r * Math.cos(theta);
+          const x2 = 5.0 + r * Math.sin(theta);
+          const px = m.toPxX(x1);
+          const py = m.toPxY(x2);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        labelText = 'True f*(x): (X₁−5)² + (X₂−5)² = 2.68²';
+        labelPx = { x: m.toPxX(5.0) - 95, y: m.toPxY(5.0 + r) - 8 };
+      } else if (state.datasetId === 'moons_outlier') {
+        // Underlying clean two-moons separator curve before label noise
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const x1 = (i / 160) * 10;
+          const x2 = 5.0 + 2.2 * Math.sin((x1 - 2.3) * 0.68);
+          const px = m.toPxX(x1);
+          const py = m.toPxY(x2);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        labelText = 'True Bayes Boundary f*(x)';
+        labelPx = { x: m.toPxX(0.4), y: m.toPxY(5.0 + 2.2 * Math.sin((0.4 - 2.3) * 0.68)) - 10 };
+      }
+
+
+
+      ctx.restore();
+    }
+
+    function renderDecisionSurface() {
+      if (state.rightPaneMode !== 'surface') return;
+
+      const container = document.getElementById('plotContainer');
+      const canvas = document.getElementById('spaceCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const m = getPlotMetrics(w, h);
+      const activeEstimators = state.selectedEstIdx !== null && state.estimators[state.selectedEstIdx]
+        ? [state.estimators[state.selectedEstIdx]]
+        : state.estimators;
+      const fitted = activeEstimators.filter(e => e.tree !== null);
+
+      // 1. Decision Boundary Heatmap Grid (Crisp 2-Color vs. Probability Ranges)
+      if (fitted.length > 0) {
+        const cols = 80;
+        const rows = 80;
+        const cellW = m.plotW / cols;
+        const cellH = m.plotH / rows;
+        const gridClasses = Array.from({ length: rows }, () => new Uint8Array(cols));
+
+        for (let r = 0; r < rows; r++) {
+          const x2 = 10 - ((r + 0.5) / rows) * 10;
+          const py = m.padT + r * cellH;
+          for (let c = 0; c < cols; c++) {
+            const x1 = ((c + 0.5) / cols) * 10;
+            const px = m.padL + c * cellW;
+
+            const pred = predictEnsemble(x1, x2, fitted);
+            gridClasses[r][c] = pred.predClass;
+
+            if (state.showProbabilityShading) {
+              const p1 = pred.probs[1];
+              const confidence = Math.abs(p1 - 0.5) * 2;
+              const alpha = 0.08 + confidence * 0.24;
+              ctx.fillStyle = pred.predClass === 1
+                ? `rgba(225, 29, 72, ${alpha.toFixed(3)})`
+                : `rgba(37, 99, 235, ${alpha.toFixed(3)})`;
+            } else {
+              ctx.fillStyle = pred.predClass === 1
+                ? 'rgba(225, 29, 72, 0.22)'
+                : 'rgba(37, 99, 235, 0.22)';
+            }
+            ctx.fillRect(px, py, Math.ceil(cellW), Math.ceil(cellH));
+          }
+        }
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = state.showProbabilityShading ? 1.2 : 1.8;
+        ctx.beginPath();
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cls = gridClasses[r][c];
+            if (c + 1 < cols && gridClasses[r][c + 1] !== cls) {
+              const bx = m.padL + (c + 1) * cellW;
+              ctx.moveTo(bx, m.padT + r * cellH);
+              ctx.lineTo(bx, m.padT + (r + 1) * cellH);
+            }
+            if (r + 1 < rows && gridClasses[r + 1][c] !== cls) {
+              const by = m.padT + (r + 1) * cellH;
+              ctx.moveTo(m.padL + c * cellW, by);
+              ctx.lineTo(m.padL + (c + 1) * cellW, by);
+            }
+          }
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(m.padL, m.padT, m.plotW, m.plotH);
+      }
+
+      // 2. Grid & Axes
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= 10; v += 2) {
+        const gx = m.toPxX(v);
+        const gy = m.toPxY(v);
+        ctx.beginPath(); ctx.moveTo(gx, m.padT); ctx.lineTo(gx, m.padT + m.plotH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(m.padL, gy); ctx.lineTo(m.padL + m.plotW, gy); ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(m.padL, m.padT, m.plotW, m.plotH);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.toPxX(v), m.padT + m.plotH + 6);
+      }
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= 10; v += 2) {
+        ctx.fillText(String(v), m.padL - 8, m.toPxY(v));
+      }
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 12px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Feature X₁', m.padL + m.plotW / 2, h - 6);
+
+      ctx.save();
+      ctx.translate(15, m.padT + m.plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('Feature X₂', 0, 0);
+      ctx.restore();
+
+      // 2B. True Bayes Optimal Decision Boundary f*(x)
+      drawTrueDecisionBoundary(ctx, m);
+
+      // 3. Training Points (with animated ripple rings during active sampling)
+      const currentStep = state.steps[state.stepIndex];
+      const isSamplingPhase = currentStep && currentStep.phase === 'SAMPLE';
+      const inspectEst = state.selectedEstIdx !== null
+        ? state.estimators[state.selectedEstIdx]
+        : (state.activeEstIdx !== null ? state.estimators[state.activeEstIdx] : null);
+
+      for (const pt of state.points) {
+        const px = m.toPxX(pt.x1);
+        const py = m.toPxY(pt.x2);
+        const isHovered = state.hoveredPointId === pt.id;
+        const mult = inspectEst ? inspectEst.countsByPoint[pt.id] : 1;
+        const isOob = inspectEst && mult === 0;
+
+        const baseRadius = inspectEst ? (mult === 0 ? 4.2 : 4.5 + Math.min(mult, 4) * 1.4) : 5.5;
+        const radius = isHovered ? baseRadius + 2 : baseRadius;
+
+        ctx.save();
+        if (isOob) {
+          ctx.globalAlpha = 0.35;
+        }
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = CLASS_META[pt.y].color;
+        ctx.fill();
+        ctx.lineWidth = isHovered ? 2.5 : 1.5;
+        ctx.strokeStyle = isHovered ? '#fbbf24' : '#ffffff';
+        ctx.stroke();
+
+        if (inspectEst && mult > 0 && isSamplingPhase) {
+          ctx.beginPath();
+          ctx.arc(px, py, radius + 4.5, 0, Math.PI * 2);
+          ctx.strokeStyle = mult > 1 ? '#f59e0b' : '#10b981';
+          ctx.lineWidth = mult > 1 ? 2.2 : 1.5;
+          ctx.stroke();
+        }
+
+        if (inspectEst && mult > 1) {
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 9.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`${mult}×`, px + radius + 3, py - 1);
+        }
+        ctx.restore();
+      }
+
+      // 4. Interactive Pinned Query Point x*
+      const qx = m.toPxX(state.queryPoint.x1);
+      const qy = m.toPxY(state.queryPoint.x2);
+      ctx.save();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(qx, m.padT); ctx.lineTo(qx, m.padT + m.plotH);
+      ctx.moveTo(m.padL, qy); ctx.lineTo(m.padL + m.plotW, qy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(qx, qy, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('x*', qx + 9, qy - 5);
+      ctx.restore();
+
+      ctx.restore();
+      updateProbaHud();
+    }
+
+    // =========================================================================
+    // 9B. FLYING OBSERVATIONS OVERLAY (2D PLOT -> ACTIVE ESTIMATOR CARD)
+    // =========================================================================
+    let flyAnimFrameId = null;
+
+    function triggerFlyAnimation(est) {
+      if (flyAnimFrameId) {
+        cancelAnimationFrame(flyAnimFrameId);
+        flyAnimFrameId = null;
+      }
+
+      const overlay = document.getElementById('flyOverlayCanvas');
+      const spaceCanvas = document.getElementById('spaceCanvas');
+      if (!overlay || !spaceCanvas || state.rightPaneMode !== 'surface' || !est) return;
+
+      const cardEl = document.querySelector(`[data-est-card="${est.index}"]`);
+      if (!cardEl) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      overlay.width = Math.floor(vw * dpr);
+      overlay.height = Math.floor(vh * dpr);
+
+      const spaceRect = spaceCanvas.getBoundingClientRect();
+      const cardRect = cardEl.getBoundingClientRect();
+      if (spaceRect.width <= 0 || cardRect.width <= 0) return;
+
+      const m = getPlotMetrics(spaceRect.width, spaceRect.height);
+      const draws = est.sampleIndices;
+      const total = draws.length;
+
+      // Compute start (on 2D scatter plot) and target (exact row cell inside active estimator card)
+      const particles = draws.map((ptId, drawIdx) => {
+        const pt = state.points[ptId];
+        const sx = spaceRect.left + m.toPxX(pt.x1);
+        const sy = spaceRect.top + m.toPxY(pt.x2);
+
+        const chipEl = cardEl.querySelector(`[data-point-chip="${ptId}"]`);
+        let tx, ty;
+        if (chipEl) {
+          const cr = chipEl.getBoundingClientRect();
+          tx = cr.left + cr.width / 2;
+          ty = cr.top + cr.height / 2;
+        } else {
+          tx = cardRect.left + cardRect.width / 2;
+          ty = cardRect.top + cardRect.height / 2;
+        }
+
+        return {
+          pt,
+          sx,
+          sy,
+          tx,
+          ty,
+          stagger: (drawIdx / Math.max(1, total)) * 0.42,
+          arcLift: 45 + (drawIdx % 5) * 16
+        };
+      });
+
+      const speedVal = parseInt(document.getElementById('speedSelect').value, 10) || 220;
+      const duration = speedVal <= 70 ? 280 : (speedVal <= 250 ? 680 : 1050);
+      const startTime = performance.now();
+
+      function stepFly(now) {
+        const elapsed = now - startTime;
+        const progress = clamp(elapsed / duration, 0, 1);
+
+        const ctx = overlay.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, vw, vh);
+
+        for (const p of particles) {
+          const rawT = clamp((progress - p.stagger) / (1 - p.stagger), 0, 1);
+          if (rawT <= 0 || rawT >= 1) continue;
+
+          // Smooth cubic ease-in-out
+          const t = rawT < 0.5
+            ? 4 * rawT * rawT * rawT
+            : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+          const cx = (p.sx + p.tx) * 0.5;
+          const cy = Math.min(p.sy, p.ty) - p.arcLift;
+
+          const invT = 1 - t;
+          const x = invT * invT * p.sx + 2 * invT * t * cx + t * t * p.tx;
+          const y = invT * invT * p.sy + 2 * invT * t * cy + t * t * p.ty;
+
+          // Subtle curved trajectory line
+          ctx.beginPath();
+          ctx.moveTo(p.sx, p.sy);
+          ctx.quadraticCurveTo(cx, cy, x, y);
+          ctx.strokeStyle = p.pt.y === 0 ? 'rgba(37, 99, 235, 0.25)' : 'rgba(225, 29, 72, 0.25)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Flying observation dot
+          ctx.beginPath();
+          ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = p.pt.y === 0 ? '#2563eb' : '#e11d48';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        if (progress < 1) {
+          flyAnimFrameId = requestAnimationFrame(stepFly);
+        } else {
+          const clearCtx = overlay.getContext('2d');
+          clearCtx.save();
+          clearCtx.scale(dpr, dpr);
+          clearCtx.clearRect(0, 0, vw, vh);
+          clearCtx.restore();
+          flyAnimFrameId = null;
+        }
+      }
+
+      flyAnimFrameId = requestAnimationFrame(stepFly);
+    }
+
+    function updateProbaHud() {
+      document.getElementById('hudQueryCoords').textContent =
+        `x* = (${state.queryPoint.x1.toFixed(2)}, ${state.queryPoint.x2.toFixed(2)})`;
+
+      const detailsEl = document.getElementById('hudVoteDetails');
+      const fitted = state.estimators.filter(e => e.tree !== null);
+
+      if (fitted.length === 0) {
+        detailsEl.innerHTML = `<div class="text-slate-400">Fit estimators to inspect ensemble probabilities.</div>`;
+        return;
+      }
+
+      const pred = predictEnsemble(state.queryPoint.x1, state.queryPoint.x2, fitted);
+      const p0Pct = (pred.probs[0] * 100).toFixed(1);
+      const p1Pct = (pred.probs[1] * 100).toFixed(1);
+      const winnerColor = pred.predClass === 0 ? 'text-sky-400' : 'text-rose-400';
+
+      detailsEl.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300">predict(x*):</span>
+          <span class="font-mono-code font-bold ${winnerColor}">Class ${pred.predClass} (argmax)</span>
+        </div>
+        <div class="flex items-center justify-between text-[10.5px] font-mono-code text-slate-300">
+          <span>Mean Proba: P(0)=${p0Pct}% • P(1)=${p1Pct}%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-rose-600 overflow-hidden mt-1 flex">
+          <div style="width:${p0Pct}%" class="bg-blue-500 h-full transition-all"></div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. RIGHT PANE VIEW B: OUT-OF-BAG (OOB) EVALUATION (CLEAN & CONCISE)
+    // =========================================================================
+    function renderOobEvaluatorPane() {
+      const container = document.getElementById('oobView');
+      if (state.rightPaneMode !== 'oob') return;
+
+      const fitted = state.estimators.filter(e => e.tree !== null);
+      const stats = computeOobBreakdown(state.estimators);
+
+      if (!state.params.bootstrap) {
+        container.innerHTML = `
+          <div class="p-6 flex flex-col items-center justify-center text-center h-full">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-mono-code font-bold text-base mb-2.5 border border-amber-300">!</div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Requires bootstrap=True</h3>
+            <p class="text-xs text-slate-500 max-w-xs">
+              Set <code class="font-mono-code bg-slate-200 px-1 rounded">bootstrap=True</code> on the left to leave out-of-bag rows for OOB evaluation.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      if (fitted.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 flex flex-col items-center justify-center text-center h-full">
+            <div class="w-11 h-11 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center font-mono-code font-bold text-sm mb-2.5 border border-purple-200">OOB</div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Out-of-Bag Evaluation</h3>
+            <p class="text-xs text-slate-500 max-w-xs">
+              Fit trees first to inspect <code class="font-mono-code bg-slate-200 px-1 rounded">oob_score_</code> across unseen rows.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const rowAudit = stats.perRow[state.oobInspectRowId] || stats.perRow[0];
+      const pt = rowAudit.point;
+
+      const oobTreePills = rowAudit.oobTrees.map(est => {
+        const p = predictTreeProba(est.tree, pt.x1, pt.x2);
+        const cls = p[1] > p[0] ? 1 : 0;
+        const badgeCls = cls === 0 ? 'bg-blue-100 text-blue-800 border-blue-300' : 'bg-rose-100 text-rose-800 border-rose-300';
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded border font-mono-code text-[10px] font-semibold ${badgeCls}">#${est.index + 1} → C${cls}</span>`;
+      }).join('');
+
+      const verdictBadge = !rowAudit.hasOob
+        ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-mono-code text-[10.5px] font-semibold">No OOB trees</span>`
+        : rowAudit.isCorrect
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono-code text-[10.5px] font-bold">✓ Pred C${rowAudit.oobPred}</span>`
+          : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-mono-code text-[10.5px] font-bold">✗ Pred C${rowAudit.oobPred}</span>`;
+
+      const tableRowsHtml = stats.perRow.map(r => {
+        const isSelected = r.point.id === pt.id;
+        const rowBg = isSelected ? 'bg-purple-100/90 font-semibold' : 'hover:bg-slate-100/80';
+        const statusCell = !r.hasOob
+          ? `<span class="text-slate-400">—</span>`
+          : r.isCorrect
+            ? `<span class="text-emerald-700 font-bold">✓</span>`
+            : `<span class="text-rose-700 font-bold">✗</span>`;
+        const oobProbStr = r.hasOob
+          ? `P(1)=${(r.oobProbs[1] * 100).toFixed(0)}% → <strong>C${r.oobPred}</strong>`
+          : '—';
+
+        return `
+          <tr data-oob-row="${r.point.id}" class="border-b border-slate-200/80 cursor-pointer transition-colors ${rowBg}">
+            <td class="py-1.5 px-3 font-mono-code">#${r.point.id}</td>
+            <td class="py-1.5 px-2 font-mono-code text-slate-500">(${r.point.x1.toFixed(1)}, ${r.point.x2.toFixed(1)})</td>
+            <td class="py-1.5 px-2"><span class="px-1.5 py-0.2 rounded text-[10px] font-mono-code font-bold border ${CLASS_META[r.point.y].badgeBg}">C${r.point.y}</span></td>
+            <td class="py-1.5 px-2 font-mono-code text-purple-800 font-bold">${r.oobTrees.length}/${fitted.length}</td>
+            <td class="py-1.5 px-2 font-mono-code">${oobProbStr}</td>
+            <td class="py-1.5 px-3 font-mono-code">${statusCell}</td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="p-3.5 space-y-3">
+          <!-- 1. OOB Score Summary -->
+          <div class="rounded-xl bg-slate-900 text-slate-100 p-3.5 border border-slate-700 shadow-xs flex items-center justify-between">
+            <div>
+              <span class="font-mono-code text-xs font-bold text-purple-300 block">oob_score_</span>
+              <span class="text-[11px] text-slate-400">Predicted only by trees where each row was OOB</span>
+            </div>
+            <div class="text-right font-mono-code">
+              <span class="text-base font-extrabold text-purple-300">${stats.oobAcc !== null ? `${(stats.oobAcc * 100).toFixed(1)}%` : '—'}</span>
+              <span class="text-[11px] text-slate-400 block">${stats.oobCorrectCount}/${stats.evaluatedCount} rows</span>
+            </div>
+          </div>
+
+          <!-- 2. Selected Row OOB Trees -->
+          <div class="rounded-xl bg-white border border-purple-200 p-3 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-1.5">
+                <button id="btnOobPrevRow" type="button" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">←</button>
+                <span class="font-mono-code text-xs font-extrabold text-purple-900">Row #${pt.id}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold border ${CLASS_META[pt.y].badgeBg}">True C${pt.y}</span>
+                <button id="btnOobNextRow" type="button" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">→</button>
+              </div>
+              <div>${verdictBadge}</div>
+            </div>
+
+            <div class="flex items-center justify-between text-[10.5px] font-mono-code text-slate-500">
+              <span>OOB Trees (${rowAudit.oobTrees.length}/${fitted.length}):</span>
+              <span>In-Bag: ${rowAudit.inBagTrees.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+              ${oobTreePills || '<span class="text-xs text-slate-400 italic">None</span>'}
+            </div>
+          </div>
+
+          <!-- 3. All Rows Table -->
+          <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
+            <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-800">
+              Training Rows (n=24)
+            </div>
+            <div class="overflow-x-auto max-h-60 overflow-y-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-3">Row</th>
+                    <th class="py-1.5 px-2">(X₁, X₂)</th>
+                    <th class="py-1.5 px-2">y</th>
+                    <th class="py-1.5 px-2">OOB</th>
+                    <th class="py-1.5 px-2">Pred</th>
+                    <th class="py-1.5 px-3">Hit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10B. RIGHT PANE VIEW C: MDI FEATURE IMPORTANCE (CLEAN & CONCISE)
+    // =========================================================================
+    function renderFeatureImportancePane() {
+      const container = document.getElementById('fiView');
+      if (state.rightPaneMode !== 'fi') return;
+
+      const fitted = state.estimators.filter(e => e.tree !== null);
+      if (fitted.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 flex flex-col items-center justify-center text-center h-full">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-mono-code font-bold text-sm mb-2.5 border border-amber-300">MDI</div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Feature Importance</h3>
+            <p class="text-xs text-slate-500 max-w-xs">
+              Fit trees first to see <code class="font-mono-code bg-slate-200 px-1 rounded">feature_importances_</code> across the ensemble.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const fi = computeEnsembleFeatureImportances(state.estimators);
+      const x1Pct = (fi.meanNorm.x1 * 100).toFixed(1);
+      const x2Pct = (fi.meanNorm.x2 * 100).toFixed(1);
+
+      const inspectTree = (state.selectedEstIdx !== null && state.estimators[state.selectedEstIdx] && state.estimators[state.selectedEstIdx].tree)
+        ? state.estimators[state.selectedEstIdx]
+        : fitted[0];
+      const treeFi = computeTreeFeatureImportances(inspectTree.tree);
+
+      const splitStepsHtml = treeFi.splits.length === 0
+        ? `<div class="text-xs text-slate-400 italic py-1.5">No splits in Tree #${inspectTree.index + 1}.</div>`
+        : treeFi.splits.map((s) => {
+            const featBadge = s.feature === 'x1'
+              ? 'bg-sky-100 text-sky-900 border-sky-300'
+              : 'bg-amber-100 text-amber-900 border-amber-300';
+            return `
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono-code text-[11px]">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.2 rounded border font-bold ${featBadge}">${FEATURE_LABELS[s.feature]} ≤ ${s.threshold.toFixed(2)}</span>
+                  <span class="text-slate-400 text-[10px]">n=${s.nNode}</span>
+                </div>
+                <span class="font-bold text-emerald-700">ΔI = +${s.weightedDecrease.toFixed(3)}</span>
+              </div>
+            `;
+          }).join('');
+
+      const perTreeRowsHtml = fi.perTree.map(t => {
+        const isCurrent = t.estIndex === inspectTree.index;
+        const rowBg = isCurrent ? 'bg-amber-100/80 font-semibold' : 'hover:bg-slate-100/80';
+        const p1 = (t.norm.x1 * 100).toFixed(1);
+        const p2 = (t.norm.x2 * 100).toFixed(1);
+        return `
+          <tr data-fi-tree="${t.estIndex}" class="border-b border-slate-200/80 cursor-pointer transition-colors ${rowBg}">
+            <td class="py-1.5 px-3 font-mono-code font-bold text-slate-800">Tree #${t.estIndex + 1}</td>
+            <td class="py-1.5 px-2.5 font-mono-code text-sky-700 font-semibold">${p1}%</td>
+            <td class="py-1.5 px-2.5 font-mono-code text-amber-700 font-semibold">${p2}%</td>
+            <td class="py-1.5 px-3 w-36">
+              <div class="w-full h-2 rounded-full bg-amber-400 overflow-hidden flex">
+                <div style="width:${p1}%" class="bg-sky-500 h-full"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="p-3.5 space-y-3">
+          <!-- 1. Ensemble Feature Importance Bars -->
+          <div class="rounded-xl bg-slate-900 text-slate-100 p-3.5 border border-slate-700 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono-code text-xs font-bold text-amber-400">feature_importances_</span>
+              <span class="font-mono-code text-[10.5px] text-slate-400">Mean across ${fitted.length} trees</span>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <div class="flex items-center justify-between text-xs font-mono-code mb-1">
+                  <span class="font-bold text-sky-300">Feature X₁</span>
+                  <span class="font-extrabold text-white">${x1Pct}%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div style="width:${x1Pct}%" class="bg-sky-500 h-full transition-all duration-300"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between text-xs font-mono-code mb-1">
+                  <span class="font-bold text-amber-300">Feature X₂</span>
+                  <span class="font-extrabold text-white">${x2Pct}%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div style="width:${x2Pct}%" class="bg-amber-500 h-full transition-all duration-300"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Selected Tree Splits -->
+          <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <span class="text-xs font-bold text-slate-900">Tree #${inspectTree.index + 1} Splits</span>
+              <span class="font-mono-code text-[10.5px] text-slate-600">X₁: <strong>${(treeFi.norm.x1 * 100).toFixed(1)}%</strong> • X₂: <strong>${(treeFi.norm.x2 * 100).toFixed(1)}%</strong></span>
+            </div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+              ${splitStepsHtml}
+            </div>
+          </div>
+
+          <!-- 3. Per-Tree Summary Table -->
+          <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
+            <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-800">
+              Per-Tree Breakdown
+            </div>
+            <div class="overflow-x-auto max-h-52 overflow-y-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-3">Tree</th>
+                    <th class="py-1.5 px-2.5">X₁</th>
+                    <th class="py-1.5 px-2.5">X₂</th>
+                    <th class="py-1.5 px-3">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${perTreeRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. UI SYNCHRONIZATION & EVENT HANDLERS
+    // =========================================================================
+    function setRightPaneMode(mode) {
+      state.rightPaneMode = mode;
+      const btnSurface = document.getElementById('btnModeSurface');
+      const btnOob = document.getElementById('btnModeOob');
+      const btnFi = document.getElementById('btnModeFi');
+      const surfaceView = document.getElementById('surfaceView');
+      const oobView = document.getElementById('oobView');
+      const fiView = document.getElementById('fiView');
+
+      const inactiveCls = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1';
+      btnSurface.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-900';
+      btnOob.className = inactiveCls;
+      btnFi.className = inactiveCls;
+
+      surfaceView.classList.add('hidden');
+      oobView.classList.add('hidden');
+      fiView.classList.add('hidden');
+
+      if (mode === 'oob') {
+        btnOob.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-purple-600 text-white shadow-xs flex items-center gap-1';
+        oobView.classList.remove('hidden');
+      } else if (mode === 'fi') {
+        btnFi.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-amber-500 text-slate-950 shadow-xs flex items-center gap-1';
+        fiView.classList.remove('hidden');
+      } else {
+        btnSurface.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition-all bg-white text-slate-900 shadow-xs';
+        surfaceView.classList.remove('hidden');
+      }
+      renderAll();
+    }
+
+    function updateHeaderUI() {
+      const plotTitle = document.getElementById('plotTitle');
+      if (plotTitle) {
+        const modeSuffix = state.showProbabilityShading ? 'Probability Shading' : '2-Color Decision Boundary';
+        if (state.selectedEstIdx !== null) {
+          plotTitle.textContent = `Tree #${state.selectedEstIdx + 1} Solo (${modeSuffix})`;
+        } else {
+          plotTitle.textContent = `Ensemble (${modeSuffix})`;
+        }
+      }
+    }
+
+    function renderAll() {
+      updateHeaderUI();
+      renderEstimatorsPane();
+      if (state.rightPaneMode === 'surface') {
+        renderDecisionSurface();
+      } else if (state.rightPaneMode === 'oob') {
+        renderOobEvaluatorPane();
+      } else {
+        renderFeatureImportancePane();
+      }
+    }
+
+    function loadDataset(id, seedNum = null) {
+      state.datasetId = id;
+      if (seedNum !== null) {
+        state.datasetDrawCount = seedNum;
+      }
+      const sel = document.getElementById('sampleSeedSelect');
+      if (sel) sel.value = String(state.datasetDrawCount);
+      const gen = DATASETS[id] || DATASETS.clean_wave;
+      state.points = gen(state.datasetDrawCount);
+      state.hoveredPointId = null;
+      state.oobInspectRowId = id === 'moons_outlier' ? 5 : 0;
+      resetEnsemble();
+    }
+
+    function setupEvents() {
+      document.getElementById('datasetSelect').addEventListener('change', (e) => {
+        loadDataset(e.target.value, state.datasetDrawCount);
+      });
+
+      document.getElementById('sampleSeedSelect').addEventListener('change', (e) => {
+        const chosenSeed = parseInt(e.target.value, 10) || 1;
+        loadDataset(state.datasetId, chosenSeed);
+      });
+
+      document.getElementById('btnModeSurface').addEventListener('click', () => setRightPaneMode('surface'));
+
+      document.getElementById('chkProbaShading').addEventListener('change', (e) => {
+        state.showProbabilityShading = e.target.checked;
+        renderAll();
+      });
+      document.getElementById('btnModeOob').addEventListener('click', () => setRightPaneMode('oob'));
+      document.getElementById('btnModeFi').addEventListener('click', () => setRightPaneMode('fi'));
+      document.getElementById('metricOobAcc').addEventListener('click', () => setRightPaneMode('oob'));
+
+      document.getElementById('btnPlay').addEventListener('click', () => togglePlayback());
+      document.getElementById('btnBack').addEventListener('click', () => stepBackward());
+      document.getElementById('btnStep').addEventListener('click', () => stepForward());
+      document.getElementById('btnReset').addEventListener('click', () => resetEnsemble());
+
+      document.getElementById('speedSelect').addEventListener('change', () => {
+        if (state.isPlaying) {
+          stopPlayback();
+          togglePlayback();
+        }
+      });
+
+      const hpIds = [
+        'dtCriterion', 'dtSplitter', 'dtMaxDepth', 'dtMinSamplesSplit',
+        'dtMinSamplesLeaf', 'dtMaxFeatures', 'dtMaxLeafNodes', 'dtCcpAlpha',
+        'hpNEstimators', 'hpMaxSamples', 'hpMaxFeatures',
+        'hpBootstrap', 'hpBootstrapFeatures', 'hpOobScore', 'hpRandomState'
+      ];
+      for (const id of hpIds) {
+        document.getElementById(id).addEventListener('change', () => {
+          resetEnsemble();
+          if (id === 'hpOobScore' && document.getElementById('hpOobScore').value === 'true') {
+            setRightPaneMode('oob');
+          }
+        });
+      }
+
+      const estContainer = document.getElementById('estimatorsContainer');
+      estContainer.addEventListener('click', (e) => {
+        if (e.target.id === 'btnClearSolo') {
+          state.selectedEstIdx = null;
+          renderAll();
+          return;
+        }
+        const chip = e.target.closest('[data-point-chip]');
+        if (chip) {
+          state.oobInspectRowId = Number(chip.dataset.pointChip);
+          setRightPaneMode('oob');
+          return;
+        }
+        const card = e.target.closest('[data-est-card]');
+        if (card && (state.rightPaneMode === 'surface' || state.rightPaneMode === 'fi')) {
+          const idx = Number(card.dataset.estCard);
+          state.selectedEstIdx = state.selectedEstIdx === idx ? null : idx;
+          renderAll();
+        }
+      });
+
+      estContainer.addEventListener('mouseover', (e) => {
+        const chip = e.target.closest('[data-point-chip]');
+        const newId = chip ? Number(chip.dataset.pointChip) : null;
+        if (state.hoveredPointId !== newId) {
+          state.hoveredPointId = newId;
+          if (state.rightPaneMode === 'surface') renderDecisionSurface();
+        }
+      });
+
+      estContainer.addEventListener('mouseleave', () => {
+        if (state.hoveredPointId !== null) {
+          state.hoveredPointId = null;
+          if (state.rightPaneMode === 'surface') renderDecisionSurface();
+        }
+      });
+
+      const fiView = document.getElementById('fiView');
+      fiView.addEventListener('click', (e) => {
+        const treeTr = e.target.closest('[data-fi-tree]');
+        if (treeTr) {
+          state.selectedEstIdx = Number(treeTr.dataset.fiTree);
+          renderAll();
+        }
+      });
+
+      const oobView = document.getElementById('oobView');
+      oobView.addEventListener('click', (e) => {
+        if (e.target.id === 'btnOobPrevRow') {
+          state.oobInspectRowId = (state.oobInspectRowId - 1 + state.points.length) % state.points.length;
+          renderAll();
+          return;
+        }
+        if (e.target.id === 'btnOobNextRow') {
+          state.oobInspectRowId = (state.oobInspectRowId + 1) % state.points.length;
+          renderAll();
+          return;
+        }
+        const rowTr = e.target.closest('[data-oob-row]');
+        if (rowTr) {
+          state.oobInspectRowId = Number(rowTr.dataset.oobRow);
+          renderAll();
+        }
+      });
+
+      const spaceCanvas = document.getElementById('spaceCanvas');
+
+      spaceCanvas.addEventListener('click', (e) => {
+        const rect = spaceCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const m = getPlotMetrics(rect.width, rect.height);
+        if (mx < m.padL || mx > m.padL + m.plotW || my < m.padT || my > m.padT + m.plotH) return;
+
+        state.queryPoint = {
+          x1: round2(m.fromPxX(mx)),
+          x2: round2(m.fromPxY(my))
+        };
+        renderAll();
+      });
+
+      spaceCanvas.addEventListener('mousemove', (e) => {
+        const rect = spaceCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const m = getPlotMetrics(rect.width, rect.height);
+
+        if (mx < m.padL || mx > m.padL + m.plotW || my < m.padT || my > m.padT + m.plotH) {
+          if (state.hoveredPointId !== null) {
+            state.hoveredPointId = null;
+            renderEstimatorsPane();
+            renderDecisionSurface();
+          }
+          return;
+        }
+
+        let nearestId = null;
+        let minDist = 14;
+        for (const p of state.points) {
+          const px = m.toPxX(p.x1);
+          const py = m.toPxY(p.x2);
+          const d = Math.hypot(mx - px, my - py);
+          if (d < minDist) {
+            minDist = d;
+            nearestId = p.id;
+          }
+        }
+
+        if (state.hoveredPointId !== nearestId) {
+          state.hoveredPointId = nearestId;
+          renderEstimatorsPane();
+          renderDecisionSurface();
+        }
+      });
+
+      spaceCanvas.addEventListener('mouseleave', () => {
+        if (state.hoveredPointId !== null) {
+          state.hoveredPointId = null;
+          renderEstimatorsPane();
+          renderDecisionSurface();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.rightPaneMode === 'surface') renderDecisionSurface();
+      });
+    }
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupEvents();
+      loadDataset('clean_wave');
+    });
+  </script>
+  <canvas id="flyOverlayCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+</body>
+</html>
